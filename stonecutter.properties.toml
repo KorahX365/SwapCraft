@@ -1,6 +1,6 @@
 mod.id = "swapcraft"
 mod.name = "SwapCraft"
-mod.version = "1.0.0"
+mod.version = "1.1.0"
 mod.group = "dev.swapcraft"
 mod.author = "KorahX"
 mod.license = "CC-BY-NC-4.0"

@@ -11,6 +11,7 @@ import dev.swapcraft.nativebridge.RustNative
 import io.netty.buffer.Unpooled
 import net.fabricmc.api.ModInitializer
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents
 //? if >=1.20.5
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents
@@ -71,6 +72,10 @@ object SwapCraftMod : ModInitializer {
 
         ServerLifecycleEvents.SERVER_STARTED.register { server ->
             HandoffCoordinator.onLocalServerStarted(server)
+        }
+
+        ServerTickEvents.END_SERVER_TICK.register { server ->
+            HandoffCoordinator.maybeSendPeriodicBackup(server)
         }
     }
 }

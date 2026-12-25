@@ -319,12 +319,19 @@ data class HandoffTransferringPayload(
 //?}
 
 data class HostSummary(val name: String, val score: Double)
-data class PeerEntry(val uuid: UUID, val name: String, val score: Double, val isBusy: Boolean)
+data class PeerEntry(val uuid: UUID, val name: String, val score: Double, val isBusy: Boolean, val isOp: Boolean = false)
+data class ScoreSeries(val name: String, val points: List<Double>)
 
 object HandoffCoordinator {
+    private const val MAX_SCORE_HISTORY = 48
+    private const val BACKUP_PREFIX = "backup:"
+
     private val latestGuestMetrics = ConcurrentHashMap<UUID, Pair<String, SystemSnapshot>>()
     private val declinedByPlayer = ConcurrentHashMap<UUID, Boolean>()
+    private val evaluatedJoinPeers = ConcurrentHashMap.newKeySet<UUID>()
+    private val scoreHistory = ConcurrentHashMap<String, ArrayDeque<Double>>()
     private val handoffInProgress = AtomicBoolean(false)
+    private val backupInProgress = AtomicBoolean(false)
     private val ioExecutor = Executors.newSingleThreadExecutor { r ->
         Thread(r, "SwapCraft-IO").apply { isDaemon = true }
     }
@@ -335,22 +342,79 @@ object HandoffCoordinator {
     private var activeProgressScreen: HandoffProgressScreen? = null
 
     @Volatile
+    private var lastHostSampleAtMs: Long = 0L
+
+    @Volatile
+    private var lastBackupSentAtMs: Long = 0L
+
+    @Volatile
+    var latestBackupWorldId: String? = null
+        private set
+
+    @Volatile
     var pendingPublishAfterLoad: Boolean = false
+
+    private fun recordScoreSample(name: String, score: Double) {
+        synchronized(scoreHistory) {
+            val q = scoreHistory.getOrPut(name) { ArrayDeque(MAX_SCORE_HISTORY) }
+            if (q.size >= MAX_SCORE_HISTORY) q.removeFirst()
+            q.addLast(score)
+        }
+    }
+
+    fun scoreHistorySnapshot(): List<ScoreSeries> {
+        synchronized(scoreHistory) {
+            return scoreHistory.entries.map { (name, q) -> ScoreSeries(name, q.toList()) }
+        }
+    }
 
     fun currentHostSummary(): HostSummary {
         val mc = Minecraft.getInstance()
         val snap = ResourceMonitor.sample()
         val name = mc.singleplayerServer?.singleplayerProfile?.name ?: mc.user.name
+        val now = System.currentTimeMillis()
+        if (mc.hasSingleplayerServer() && now - lastHostSampleAtMs >= 5000L) {
+            lastHostSampleAtMs = now
+            recordScoreSample(name, snap.score)
+        }
         return HostSummary(name = name, score = snap.score)
     }
 
     fun peerSnapshotsSummary(): List<String> =
         latestGuestMetrics.values.map { (name, s) -> "$name (${s.score.toInt()})" }
 
-    fun peerEntries(): List<PeerEntry> =
-        latestGuestMetrics.entries.map { (uuid, pair) ->
-            PeerEntry(uuid = uuid, name = pair.first, score = pair.second.score, isBusy = pair.second.isBusy)
+    fun peerEntries(): List<PeerEntry> {
+        val server = Minecraft.getInstance().singleplayerServer
+        return latestGuestMetrics.entries.map { (uuid, pair) ->
+            val player = server?.playerList?.getPlayer(uuid)
+            val isOp = if (server != null && player != null) isPlayerOp(server, player) else false
+            PeerEntry(uuid = uuid, name = pair.first, score = pair.second.score, isBusy = pair.second.isBusy, isOp = isOp)
         }
+    }
+
+    private fun isPlayerOp(server: MinecraftServer, player: ServerPlayer): Boolean {
+        //? if >=1.21.11 {
+        return server.playerList.isOp(player.nameAndId())
+        //?} else {
+        /*return server.playerList.isOp(player.gameProfile)*/
+        //?}
+    }
+
+    fun togglePlayerOp(targetUuid: UUID): Boolean? {
+        val server = Minecraft.getInstance().singleplayerServer ?: return null
+        val player = server.playerList.getPlayer(targetUuid) ?: return null
+        val currentlyOp = isPlayerOp(server, player)
+        val nextOp = !currentlyOp
+        server.execute {
+            //? if >=1.21.11 {
+            val key = player.nameAndId()
+            //?} else {
+            /*val key = player.gameProfile*/
+            //?}
+            if (nextOp) server.playerList.op(key) else server.playerList.deop(key)
+        }
+        return nextOp
+    }
 
     fun requestManualHandoff(targetUuid: UUID): Boolean {
         val server = Minecraft.getInstance().singleplayerServer ?: return false
@@ -394,13 +458,18 @@ object HandoffCoordinator {
             score = metrics.score,
         )
         latestGuestMetrics[player.uuid] = playerName to snap
+        recordScoreSample(playerName, snap.score)
 
-        if (!SwapCraftConfig.settings.autoSwapEnabled) return
+        val isNewJoin = evaluatedJoinPeers.add(player.uuid)
+        val cfg = SwapCraftConfig.settings
+        if (!cfg.autoSwapEnabled) return
+        if (cfg.autoSwapOnJoinOnly && !isNewJoin) return
         if (handoffInProgress.get()) return
         if (player.uuid == server.singleplayerProfile?.id) return
         if (declinedByPlayer[player.uuid] == true) return
 
         val hostSnap = ResourceMonitor.sample()
+        recordScoreSample(server.singleplayerProfile?.name ?: "Host", hostSnap.score)
         if (ResourceMonitor.isSubstantiallyBetter(snap.score, hostSnap.score)) {
             if (handoffInProgress.compareAndSet(false, true)) {
                 val hostName = server.singleplayerProfile?.name ?: "Host"
@@ -612,12 +681,15 @@ object HandoffCoordinator {
             incomingReceived++
         }
 
-        val pct = 0.15 + 0.65 * (incomingReceived.toDouble() / payload.totalChunks.coerceAtLeast(1))
-        showProgress(
-            I18n.get("swapcraft.progress.receiving_title"),
-            I18n.get("swapcraft.progress.receiving_detail", incomingReceived, payload.totalChunks),
-            pct,
-        )
+        val isBackup = payload.worldId.startsWith(BACKUP_PREFIX)
+        if (!isBackup) {
+            val pct = 0.15 + 0.65 * (incomingReceived.toDouble() / payload.totalChunks.coerceAtLeast(1))
+            showProgress(
+                I18n.get("swapcraft.progress.receiving_title"),
+                I18n.get("swapcraft.progress.receiving_detail", incomingReceived, payload.totalChunks),
+                pct,
+            )
+        }
 
         if (incomingReceived >= payload.totalChunks) {
             val completedChunks = arr.filterNotNull()
@@ -626,13 +698,22 @@ object HandoffCoordinator {
 
             ioExecutor.submit {
                 try {
-                    showProgress(I18n.get("swapcraft.progress.unpack_title"), I18n.get("swapcraft.progress.unpack_detail"), 0.85)
+                    if (!isBackup) {
+                        showProgress(I18n.get("swapcraft.progress.unpack_title"), I18n.get("swapcraft.progress.unpack_detail"), 0.85)
+                    }
                     val baos = ByteArrayOutputStream()
                     for (c in completedChunks) baos.write(c)
 
                     val mc = Minecraft.getInstance()
-                    val targetDir = mc.gameDirectory.toPath().resolve("saves").resolve(payload.worldId)
+                    val cleanWorldId = payload.worldId.removePrefix(BACKUP_PREFIX)
+                    val targetDir = mc.gameDirectory.toPath().resolve("saves").resolve(cleanWorldId)
                     WorldSnapshotSync.unpackWorld(baos.toByteArray(), targetDir)
+
+                    if (isBackup) {
+                        latestBackupWorldId = cleanWorldId
+                        SwapCraftMod.LOG.info("Saved anti-Alt+F4 backup snapshot {}", cleanWorldId)
+                        return@submit
+                    }
 
                     val hostIp = detectLocalIpv4()
                     val port = SwapCraftConfig.settings.preferredPort
@@ -684,10 +765,69 @@ object HandoffCoordinator {
         pendingPublishAfterLoad = false
         val integrated = server as? IntegratedServer ?: return
         val port = SwapCraftConfig.settings.preferredPort
+        //? if >=1.20.5 {
+        val allowCheats = SwapCraftConfig.settings.allowCheatsOnHost || integrated.worldData.isAllowCommands
+        //?} else {
+        /*val allowCheats = SwapCraftConfig.settings.allowCheatsOnHost || integrated.worldData.allowCommands*/
+        //?}
         server.execute {
-            publishLan(integrated, integrated.defaultGameType, false, port)
+            publishLan(integrated, integrated.defaultGameType, allowCheats, port)
         }
         activeProgressScreen = null
+    }
+
+    fun maybeSendPeriodicBackup(server: MinecraftServer) {
+        val intervalMin = SwapCraftConfig.settings.backupIntervalMinutes
+        if (intervalMin <= 0 || handoffInProgress.get()) return
+        val now = System.currentTimeMillis()
+        if (now - lastBackupSentAtMs < intervalMin * 60_000L) return
+        val bestPeer = peerEntries().maxByOrNull { it.score } ?: return
+        val targetPlayer = server.playerList.getPlayer(bestPeer.uuid) ?: return
+        if (!backupInProgress.compareAndSet(false, true)) return
+        lastBackupSentAtMs = now
+
+        val worldDir = server.getWorldPath(LevelResource.ROOT)
+        val saveFuture = CompletableFuture<Unit>()
+        server.execute {
+            server.saveAllChunks(false, true, true)
+            saveFuture.complete(Unit)
+        }
+        ioExecutor.submit {
+            try {
+                saveFuture.get()
+                val packed = WorldSnapshotSync.packWorld(worldDir)
+                val chunks = WorldSnapshotSync.chunkArchive(packed.archiveBytes)
+                val transferId = "bk_" + UUID.randomUUID().toString().take(6)
+                val worldId = "${BACKUP_PREFIX}swapcraft_backup"
+                chunks.forEachIndexed { idx, bytes ->
+                    server.execute {
+                        if (!targetPlayer.hasDisconnected()) {
+                            sendWorldChunk(targetPlayer, WorldChunkPayload(transferId, worldId, idx, chunks.size, bytes))
+                        }
+                    }
+                }
+            } catch (t: Throwable) {
+                SwapCraftMod.LOG.warn("Periodic backup sync failed: {}", t.message)
+            } finally {
+                backupInProgress.set(false)
+            }
+        }
+    }
+
+    fun resumeFromLatestBackup(): Boolean {
+        val worldId = latestBackupWorldId ?: return false
+        latestBackupWorldId = null
+        val mc = Minecraft.getInstance()
+        pendingPublishAfterLoad = true
+        mc.execute {
+            val prog = HandoffProgressScreen(
+                I18n.get("swapcraft.progress.boot_title"),
+                I18n.get("swapcraft.progress.boot_detail"),
+                0.95,
+            )
+            mc.openLocalWorld(worldId, prog) {}
+        }
+        return true
     }
 
     private fun showProgress(title: String, detail: String, progress: Double) {
@@ -717,5 +857,6 @@ object HandoffCoordinator {
     fun clearPlayer(uuid: UUID) {
         latestGuestMetrics.remove(uuid)
         declinedByPlayer.remove(uuid)
+        evaluatedJoinPeers.remove(uuid)
     }
 }

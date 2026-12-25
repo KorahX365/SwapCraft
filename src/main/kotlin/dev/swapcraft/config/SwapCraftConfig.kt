@@ -8,8 +8,11 @@ import java.util.UUID
 
 data class SwapCraftSettings(
     var autoSwapEnabled: Boolean = true,
+    var autoSwapOnJoinOnly: Boolean = true,
     var askWhenBusy: Boolean = true,
+    var allowCheatsOnHost: Boolean = true,
     var preferredPort: Int = 25565,
+    var backupIntervalMinutes: Int = 3,
     var telemetryEnabled: Boolean = true,
     var installId: String = UUID.randomUUID().toString(),
 )

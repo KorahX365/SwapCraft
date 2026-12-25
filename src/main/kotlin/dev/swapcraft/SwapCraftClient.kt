@@ -35,7 +35,7 @@ object SwapCraftClient : ClientModInitializer {
     private val openHubKey: KeyMapping = KeyMappingHelper.registerKeyMapping(
         KeyMapping(
             "key.swapcraft.open_hub",
-            InputConstants.KEY_J,
+            InputConstants.KEY_Y,
             KeyMapping.Category.MULTIPLAYER,
         )
     )
@@ -44,7 +44,7 @@ object SwapCraftClient : ClientModInitializer {
         KeyMapping(
             "key.swapcraft.open_hub",
             InputConstants.Type.KEYSYM,
-            InputConstants.KEY_J,
+            InputConstants.KEY_Y,
             KeyMapping.Category.MULTIPLAYER,
         )
     )*/
@@ -53,7 +53,7 @@ object SwapCraftClient : ClientModInitializer {
         KeyMapping(
             "key.swapcraft.open_hub",
             InputConstants.Type.KEYSYM,
-            InputConstants.KEY_J,
+            InputConstants.KEY_Y,
             "key.categories.multiplayer",
         )
     )*/
