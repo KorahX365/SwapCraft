@@ -19,5 +19,5 @@ Instead of keeping the session on a weak or overloaded PC, SwapCraft monitors ea
 
 ### Links
 - Website: [mods.korahx.com/swapcraft](https://mods.korahx.com/swapcraft)
-- Socials: [korahx.com/socials](https://korahx.com/socials) · [GitHub](https://github.com/KorahX365) · [YouTube](https://www.youtube.com/@KorahX) · [Twitch](https://www.twitch.tv/korahx_) · [X](https://x.com/korahx_) · `hola@korahx.com`
+- Socials: [GitHub](https://github.com/KorahX365) · [YouTube](https://www.youtube.com/@KorahX) · [Twitch](https://www.twitch.tv/korahx_) · [X](https://x.com/korahx_) · [Instagram](https://instagram.com/korahx) · [TikTok](https://www.tiktok.com/@korahx_) · `hola@korahx.com`
 
