@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "swapcraft-presence",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-25",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "swapcraft-telemetry",
+      "database_id": "5d4ca40a-b232-4c08-9755-5dfe3e8c804e"
+    }
+  ]
+}

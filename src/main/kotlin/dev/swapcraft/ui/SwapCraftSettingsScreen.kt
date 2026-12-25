@@ -98,6 +98,14 @@ class SwapCraftSettingsScreen(
         randBtn.active = worldDir != null
 
         addRenderableWidget(
+            Button.builder(toggleLabel("swapcraft.settings.share_friends", s.shareWorldWithFriends)) { btn ->
+                s.shareWorldWithFriends = !s.shareWorldWithFriends
+                SwapCraftConfig.save(s)
+                btn.message = toggleLabel("swapcraft.settings.share_friends", s.shareWorldWithFriends)
+            }.bounds(leftX, y + 220, halfW, 20).build()
+        )
+
+        addRenderableWidget(
             Button.builder(Component.translatable("swapcraft.settings.save_back")) {
                 saveInputs()
                 minecraft?.show(parent)

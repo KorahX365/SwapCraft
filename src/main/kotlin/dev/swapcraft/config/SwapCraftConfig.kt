@@ -13,6 +13,7 @@ data class SwapCraftSettings(
     var allowCheatsOnHost: Boolean = true,
     var preferredPort: Int = 25565,
     var backupIntervalMinutes: Int = 3,
+    var shareWorldWithFriends: Boolean = true,
     var telemetryEnabled: Boolean = true,
     var installId: String = UUID.randomUUID().toString(),
 )

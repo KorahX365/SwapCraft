@@ -3,6 +3,7 @@ package dev.swapcraft.ui
 import dev.hopline.compat.show
 import dev.swapcraft.config.SwapCraftConfig
 import dev.swapcraft.config.WorldCodeStore
+import dev.swapcraft.friends.FriendsStore
 import dev.swapcraft.handoff.HandoffCoordinator
 import dev.swapcraft.handoff.ScoreSeries
 import dev.swapcraft.metrics.ResourceMonitor
@@ -43,6 +44,16 @@ class SwapCraftHubScreen(
             val peers = HandoffCoordinator.peerEntries().take(2)
             peers.forEachIndexed { idx, peer ->
                 val rowY = listY + 21 + idx * 20
+                if (peer.friendId.isNotBlank() && !FriendsStore.isFriend(peer.friendId)) {
+                    addRenderableWidget(
+                        Button.builder(Component.translatable("swapcraft.hub.btn.add_friend")) { btn ->
+                            if (FriendsStore.addFriend(peer.friendId, peer.name)) {
+                                passNotice = I18n.get("swapcraft.hub.friend_added", peer.name)
+                                btn.active = false
+                            }
+                        }.bounds(x + cardW - 196, rowY, 50, 16).build()
+                    )
+                }
                 addRenderableWidget(
                     Button.builder(opLabel(peer.isOp)) { btn ->
                         val next = HandoffCoordinator.togglePlayerOp(peer.uuid)
@@ -75,7 +86,7 @@ class SwapCraftHubScreen(
                 s.autoSwapEnabled = !s.autoSwapEnabled
                 SwapCraftConfig.save(s)
                 autoSwapBtn?.message = autoSwapLabel()
-            }.bounds(x + 12, bottomY, 82, 20).build()
+            }.bounds(x + 12, bottomY, 74, 20).build()
         )
 
         askBusyBtn = addRenderableWidget(
@@ -84,19 +95,25 @@ class SwapCraftHubScreen(
                 s.askWhenBusy = !s.askWhenBusy
                 SwapCraftConfig.save(s)
                 askBusyBtn?.message = askBusyLabel()
-            }.bounds(x + 98, bottomY, 96, 20).build()
+            }.bounds(x + 90, bottomY, 84, 20).build()
+        )
+
+        addRenderableWidget(
+            Button.builder(Component.translatable("swapcraft.hub.btn.friends")) {
+                minecraft?.show(SwapCraftFriendsScreen(this))
+            }.bounds(x + 178, bottomY, 64, 20).build()
         )
 
         addRenderableWidget(
             Button.builder(Component.translatable("swapcraft.hub.btn.settings")) {
                 minecraft?.show(SwapCraftSettingsScreen(this))
-            }.bounds(x + 198, bottomY, 96, 20).build()
+            }.bounds(x + 246, bottomY, 66, 20).build()
         )
 
         addRenderableWidget(
             Button.builder(Component.translatable("swapcraft.hub.btn.close")) {
                 minecraft?.show(parent)
-            }.bounds(x + cardW - 70, bottomY, 58, 20).build()
+            }.bounds(x + cardW - 64, bottomY, 52, 20).build()
         )
     }
 

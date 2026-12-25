@@ -2,6 +2,8 @@ package dev.swapcraft
 
 import com.mojang.blaze3d.platform.InputConstants
 import dev.swapcraft.bridge.HoplineBridge
+import dev.swapcraft.friends.FriendsStore
+import dev.swapcraft.friends.PresenceClient
 import dev.swapcraft.handoff.HandoffCoordinator
 import dev.swapcraft.handoff.HandoffOfferPayload
 import dev.swapcraft.handoff.HandoffReadyPayload
@@ -29,6 +31,7 @@ import net.minecraft.network.FriendlyByteBuf
 object SwapCraftClient : ClientModInitializer {
     private var tickCounter = 0
     private var telemetryTicks = 0
+    private var presenceTicks = 0
     private var promptedMissingHopline = false
 
     //? if >=26.1 {
@@ -128,6 +131,12 @@ object SwapCraftClient : ClientModInitializer {
                 HoplineBridge.openHub(client)
             }
 
+            presenceTicks++
+            if (presenceTicks >= 400) {
+                presenceTicks = 0
+                PresenceClient.publishPresenceAsync(client)
+            }
+
             if (client.connection != null || client.hasSingleplayerServer()) {
                 telemetryTicks++
                 if (telemetryTicks >= 6000) { // every 5 minutes
@@ -152,6 +161,7 @@ object SwapCraftClient : ClientModInitializer {
                     isBusy = snap.isBusy,
                     cpuLoadPercent = snap.cpuLoadPercent,
                     freeMemoryMb = snap.freeMemoryMb,
+                    friendId = FriendsStore.myFriendId(),
                 )
                 //? if >=1.20.5 {
                 ClientPlayNetworking.send(metrics)

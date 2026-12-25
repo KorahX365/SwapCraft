@@ -10,10 +10,13 @@ import dev.hopline.compat.publishLan
 import dev.hopline.compat.show
 import dev.swapcraft.SwapCraftMod
 import dev.swapcraft.config.SwapCraftConfig
+import dev.swapcraft.config.WorldCodeStore
+import dev.swapcraft.friends.PresenceClient
 import dev.swapcraft.metrics.ResourceMonitor
 import dev.swapcraft.metrics.SystemSnapshot
 import dev.swapcraft.sync.WorldSnapshotSync
 import dev.swapcraft.telemetry.TelemetryClient
+import dev.swapcraft.ui.ActiveSessionPromptScreen
 import dev.swapcraft.ui.HandoffProgressScreen
 import io.netty.buffer.Unpooled
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking
@@ -62,6 +65,7 @@ data class MetricsPayload(
     val isBusy: Boolean,
     val cpuLoadPercent: Double,
     val freeMemoryMb: Long,
+    val friendId: String = "",
 ) : CustomPacketPayload {
     override fun type() = TYPE
 
@@ -77,6 +81,7 @@ data class MetricsPayload(
             isBusy = buf.readBoolean(),
             cpuLoadPercent = buf.readDouble(),
             freeMemoryMb = buf.readLong(),
+            friendId = buf.readUtf(),
         )
     }
 
@@ -85,6 +90,7 @@ data class MetricsPayload(
         buf.writeBoolean(isBusy)
         buf.writeDouble(cpuLoadPercent)
         buf.writeLong(freeMemoryMb)
+        buf.writeUtf(friendId)
     }
 }
 
@@ -212,6 +218,7 @@ data class HandoffTransferringPayload(
     val isBusy: Boolean,
     val cpuLoadPercent: Double,
     val freeMemoryMb: Long,
+    val friendId: String = "",
 ) {
     companion object {
         fun read(buf: FriendlyByteBuf) = MetricsPayload(
@@ -219,6 +226,7 @@ data class HandoffTransferringPayload(
             isBusy = buf.readBoolean(),
             cpuLoadPercent = buf.readDouble(),
             freeMemoryMb = buf.readLong(),
+            friendId = buf.readUtf(),
         )
     }
 
@@ -227,6 +235,7 @@ data class HandoffTransferringPayload(
         buf.writeBoolean(isBusy)
         buf.writeDouble(cpuLoadPercent)
         buf.writeLong(freeMemoryMb)
+        buf.writeUtf(friendId)
     }
 }
 
@@ -319,7 +328,7 @@ data class HandoffTransferringPayload(
 //?}
 
 data class HostSummary(val name: String, val score: Double)
-data class PeerEntry(val uuid: UUID, val name: String, val score: Double, val isBusy: Boolean, val isOp: Boolean = false)
+data class PeerEntry(val uuid: UUID, val name: String, val score: Double, val isBusy: Boolean, val isOp: Boolean = false, val friendId: String = "")
 data class ScoreSeries(val name: String, val points: List<Double>)
 
 object HandoffCoordinator {
@@ -327,6 +336,7 @@ object HandoffCoordinator {
     private const val BACKUP_PREFIX = "backup:"
 
     private val latestGuestMetrics = ConcurrentHashMap<UUID, Pair<String, SystemSnapshot>>()
+    private val peerFriendIds = ConcurrentHashMap<UUID, String>()
     private val declinedByPlayer = ConcurrentHashMap<UUID, Boolean>()
     private val evaluatedJoinPeers = ConcurrentHashMap.newKeySet<UUID>()
     private val scoreHistory = ConcurrentHashMap<String, ArrayDeque<Double>>()
@@ -388,7 +398,7 @@ object HandoffCoordinator {
         return latestGuestMetrics.entries.map { (uuid, pair) ->
             val player = server?.playerList?.getPlayer(uuid)
             val isOp = if (server != null && player != null) isPlayerOp(server, player) else false
-            PeerEntry(uuid = uuid, name = pair.first, score = pair.second.score, isBusy = pair.second.isBusy, isOp = isOp)
+            PeerEntry(uuid = uuid, name = pair.first, score = pair.second.score, isBusy = pair.second.isBusy, isOp = isOp, friendId = peerFriendIds[uuid].orEmpty())
         }
     }
 
@@ -458,6 +468,9 @@ object HandoffCoordinator {
             score = metrics.score,
         )
         latestGuestMetrics[player.uuid] = playerName to snap
+        if (metrics.friendId.isNotBlank()) {
+            peerFriendIds[player.uuid] = metrics.friendId
+        }
         recordScoreSample(playerName, snap.score)
 
         val isNewJoin = evaluatedJoinPeers.add(player.uuid)
@@ -761,9 +774,18 @@ object HandoffCoordinator {
     }
 
     fun onLocalServerStarted(server: MinecraftServer) {
-        if (!pendingPublishAfterLoad) return
-        pendingPublishAfterLoad = false
         val integrated = server as? IntegratedServer ?: return
+        if (!pendingPublishAfterLoad) {
+            val code = WorldCodeStore.getOrCreate(server.getWorldPath(LevelResource.ROOT))
+            PresenceClient.checkWorldSessionAsync(code) { session ->
+                val mc = Minecraft.getInstance()
+                mc.execute {
+                    mc.show(ActiveSessionPromptScreen(mc.currentScreen, session))
+                }
+            }
+            return
+        }
+        pendingPublishAfterLoad = false
         val port = SwapCraftConfig.settings.preferredPort
         //? if >=1.20.5 {
         val allowCheats = SwapCraftConfig.settings.allowCheatsOnHost || integrated.worldData.isAllowCommands
@@ -856,6 +878,7 @@ object HandoffCoordinator {
 
     fun clearPlayer(uuid: UUID) {
         latestGuestMetrics.remove(uuid)
+        peerFriendIds.remove(uuid)
         declinedByPlayer.remove(uuid)
         evaluatedJoinPeers.remove(uuid)
     }
