@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "swapcraft",
+  "version": "${version}",
+  "name": "SwapCraft",
+  "description": "Automatic P2P host migration based on real-time RAM and CPU availability, with seamless player transfers and Rust-accelerated snapshots.",
+  "authors": [
+    "KorahX"
+  ],
+  "license": "CC-BY-NC-4.0",
+  "icon": "assets/swapcraft/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      {
+        "adapter": "kotlin",
+        "value": "dev.swapcraft.SwapCraftMod"
+      }
+    ],
+    "client": [
+      {
+        "adapter": "kotlin",
+        "value": "dev.swapcraft.SwapCraftClient"
+      }
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "${mc_compat}",
+    "java": ">=${java_ver}",
+    "fabric-api": "*",
+    "fabric-language-kotlin": ">=1.14.4",
+    "hopline": ">=1.2.1"
+  }
+}

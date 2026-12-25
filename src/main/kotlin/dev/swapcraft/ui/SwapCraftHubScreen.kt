@@ -1,0 +1,156 @@
+package dev.swapcraft.ui
+
+import dev.hopline.compat.show
+import dev.swapcraft.config.SwapCraftConfig
+import dev.swapcraft.handoff.HandoffCoordinator
+import dev.swapcraft.metrics.ResourceMonitor
+import dev.swapcraft.nativebridge.RustNative
+import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.components.Button
+import net.minecraft.client.gui.screens.Screen
+import net.minecraft.network.chat.Component
+
+class SwapCraftHubScreen(
+    private val parent: Screen?,
+) : Screen(Component.literal("SwapCraft Hub")) {
+
+    private var autoSwapBtn: Button? = null
+    private var askBusyBtn: Button? = null
+
+    override fun init() {
+        val cardW = 360.coerceAtMost(width - 24)
+        val x = (width - cardW) / 2
+        val y = (height - 220) / 2
+        val bottomY = y + 188
+
+        autoSwapBtn = addRenderableWidget(
+            Button.builder(autoSwapLabel()) {
+                val s = SwapCraftConfig.settings
+                s.autoSwapEnabled = !s.autoSwapEnabled
+                SwapCraftConfig.save(s)
+                autoSwapBtn?.message = autoSwapLabel()
+            }.bounds(x + 12, bottomY, 110, 20).build()
+        )
+
+        askBusyBtn = addRenderableWidget(
+            Button.builder(askBusyLabel()) {
+                val s = SwapCraftConfig.settings
+                s.askWhenBusy = !s.askWhenBusy
+                SwapCraftConfig.save(s)
+                askBusyBtn?.message = askBusyLabel()
+            }.bounds(x + 128, bottomY, 122, 20).build()
+        )
+
+        addRenderableWidget(
+            Button.builder(Component.literal("Cerrar")) {
+                minecraft?.show(parent)
+            }.bounds(x + cardW - 92, bottomY, 80, 20).build()
+        )
+    }
+
+    private fun autoSwapLabel(): Component = Component.literal(
+        if (SwapCraftConfig.settings.autoSwapEnabled) "Auto-Relevo: ON" else "Auto-Relevo: OFF"
+    )
+
+    private fun askBusyLabel(): Component = Component.literal(
+        if (SwapCraftConfig.settings.askWhenBusy) "Preguntar ocupado: ON" else "Preguntar ocupado: OFF"
+    )
+
+    //? if >=26.4 {
+    override fun extractRenderState(guiGraphics: GuiGraphicsExtractor) {
+    //?} else if >=26.1 {
+    /*override fun extractRenderState(guiGraphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {*/
+    //?} else {
+    /*override fun render(guiGraphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {*/
+    //?}
+        guiGraphics.fill(0, 0, width, height, BedrockTheme.BACKDROP)
+
+        val cardW = 360.coerceAtMost(width - 24)
+        val cardH = 220
+        val x = (width - cardW) / 2
+        val y = (height - cardH) / 2
+
+        // Main outer panel
+        guiGraphics.fill(x, y, x + cardW, y + cardH, BedrockTheme.PANEL_BG)
+        guiGraphics.outline(x, y, cardW, cardH, BedrockTheme.CARD_BORDER)
+        guiGraphics.fill(x + 1, y + 1, x + cardW - 1, y + 3, BedrockTheme.ACCENT)
+
+        // Header
+        guiGraphics.text(font, "SwapCraft", x + 14, y + 12, BedrockTheme.TEXT)
+        val mc = Minecraft.getInstance()
+        val roleText = when {
+            mc.hasSingleplayerServer() -> "HOST"
+            mc.connection != null -> "INVITADO"
+            else -> "MENÚ"
+        }
+        val roleColor = if (mc.hasSingleplayerServer()) BedrockTheme.ACCENT else BedrockTheme.CYAN
+        BedrockTheme.drawPill(guiGraphics, font, roleText, x + 78, y + 9, BedrockTheme.ACCENT_SOFT, roleColor)
+
+        val nativeText = if (RustNative.isAvailable) "Rust JNI" else "Java"
+        val nativeW = font.width(nativeText) + 12
+        BedrockTheme.drawPill(guiGraphics, font, nativeText, x + cardW - nativeW - 12, y + 9, BedrockTheme.BAR_TRACK, BedrockTheme.MUTED)
+
+        // Local PC card
+        val snap = ResourceMonitor.sample()
+        val subW = (cardW - 36) / 2
+        val cardY = y + 34
+        val subH = 82
+
+        BedrockTheme.drawCard(guiGraphics, x + 12, cardY, subW, subH, accentTop = true)
+        guiGraphics.text(font, "Tu PC", x + 20, cardY + 10, BedrockTheme.TEXT)
+        guiGraphics.text(font, "Score ${snap.score.toInt()}", x + subW - 46, cardY + 10, BedrockTheme.ACCENT)
+
+        guiGraphics.text(font, "CPU ${snap.cpuLoadPercent.toInt()}%", x + 20, cardY + 28, BedrockTheme.MUTED)
+        BedrockTheme.drawProgressBar(
+            guiGraphics,
+            x + 20,
+            cardY + 39,
+            subW - 16,
+            6,
+            snap.cpuLoadPercent / 100.0,
+            BedrockTheme.cpuColor(snap.cpuLoadPercent),
+        )
+
+        val ramGb = String.format("%.1f GB libres", snap.freeMemoryMb / 1024.0)
+        guiGraphics.text(font, ramGb, x + 20, cardY + 52, BedrockTheme.MUTED)
+        val ramRatio = if (snap.totalMemoryMb > 0) snap.freeMemoryMb.toDouble() / snap.totalMemoryMb else 0.5
+        BedrockTheme.drawProgressBar(guiGraphics, x + 20, cardY + 63, subW - 16, 6, ramRatio, BedrockTheme.CYAN)
+
+        // Right card: Network / Host status
+        val rightX = x + 24 + subW
+        BedrockTheme.drawCard(guiGraphics, rightX, cardY, subW, subH, accentTop = false)
+        val hostInfo = HandoffCoordinator.currentHostSummary()
+        guiGraphics.text(font, "Host Actual", rightX + 10, cardY + 10, BedrockTheme.TEXT)
+        guiGraphics.text(font, hostInfo.name, rightX + 10, cardY + 26, BedrockTheme.CYAN)
+        guiGraphics.text(font, "Score: ${hostInfo.score.toInt()}", rightX + 10, cardY + 40, BedrockTheme.MUTED)
+        val statusMsg = if (snap.isBusy) "Estado: Ocupado" else "Estado: Libre"
+        val statusColor = if (snap.isBusy) BedrockTheme.AMBER else BedrockTheme.ACCENT
+        guiGraphics.text(font, statusMsg, rightX + 10, cardY + 56, statusColor)
+
+        // Candidates summary card
+        val listY = cardY + subH + 10
+        val listH = 52
+        BedrockTheme.drawCard(guiGraphics, x + 12, listY, cardW - 24, listH, accentTop = false)
+        guiGraphics.text(font, "Jugadores conectados", x + 20, listY + 9, BedrockTheme.TEXT)
+        val peers = HandoffCoordinator.peerSnapshotsSummary()
+        val peerLine = if (peers.isEmpty()) {
+            "Sin invitados reportando métricas todavía"
+        } else {
+            peers.take(2).joinToString("  |  ")
+        }
+        guiGraphics.text(font, peerLine, x + 20, listY + 26, BedrockTheme.MUTED)
+
+        //? if >=26.4 {
+        super.extractRenderState(guiGraphics)
+        //?} else if >=26.1 {
+        /*super.extractRenderState(guiGraphics, mouseX, mouseY, partialTick)*/
+        //?} else {
+        /*super.render(guiGraphics, mouseX, mouseY, partialTick)*/
+        //?}
+    }
+
+    override fun onClose() {
+        minecraft?.show(parent)
+    }
+}

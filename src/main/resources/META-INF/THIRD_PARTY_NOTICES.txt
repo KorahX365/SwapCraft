@@ -1,0 +1,4 @@
+SwapCraft bundles native binaries (swapcraft_native.dll / libswapcraft_native.so) built from the following third-party Rust crates:
+- jni (MIT OR Apache-2.0)
+- libdeflater (Apache-2.0)
+- sha2 (MIT OR Apache-2.0)
