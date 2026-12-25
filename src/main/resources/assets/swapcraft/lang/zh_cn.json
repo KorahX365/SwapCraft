@@ -51,5 +51,10 @@
   "swapcraft.missing.searching": "正在查找对应版本的 Hopline...",
   "swapcraft.missing.downloading": "正在下载 %s...",
   "swapcraft.missing.installed": "安装完成！请重启 Minecraft。",
-  "swapcraft.missing.error": "错误：%s"
+  "swapcraft.missing.error": "错误：%s",
+  "swapcraft.hub.btn.pass_host": "移交房主",
+  "swapcraft.hub.pass_sent": "已向 %s 发送邀请",
+  "swapcraft.confirm.manual_title": "手动移交房主请求",
+  "swapcraft.confirm.manual_detail": "%s 希望将房主移交给你",
+  "swapcraft.confirm.manual_question": "是否接受并成为新房主？"
 }

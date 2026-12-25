@@ -15,6 +15,7 @@ class TakeoverConfirmScreen(
     private val localScore: Double,
     private val cpuLoadPercent: Double,
     private val freeRamMb: Long,
+    private val isManual: Boolean = false,
     private val onDecision: (accepted: Boolean) -> Unit,
 ) : Screen(Component.literal("SwapCraft — Confirmar Relevo")) {
 
@@ -54,7 +55,8 @@ class TakeoverConfirmScreen(
         val y = (height - cardH) / 2
 
         BedrockTheme.drawCard(guiGraphics, x, y, cardW, cardH, accentTop = true)
-        BedrockTheme.drawCenteredText(guiGraphics, font, I18n.get("swapcraft.confirm.title"), width / 2, y + 14, BedrockTheme.TEXT)
+        val titleKey = if (isManual) "swapcraft.confirm.manual_title" else "swapcraft.confirm.title"
+        BedrockTheme.drawCenteredText(guiGraphics, font, I18n.get(titleKey), width / 2, y + 14, BedrockTheme.TEXT)
         BedrockTheme.drawCenteredText(
             guiGraphics,
             font,
@@ -64,13 +66,18 @@ class TakeoverConfirmScreen(
             BedrockTheme.CYAN,
         )
 
+        val detailMsg = if (isManual) {
+            I18n.get("swapcraft.confirm.manual_detail", currentHostName)
+        } else {
+            I18n.get("swapcraft.confirm.busy", cpuLoadPercent.toInt(), freeRamMb)
+        }
         BedrockTheme.drawCenteredText(
             guiGraphics,
             font,
-            I18n.get("swapcraft.confirm.busy", cpuLoadPercent.toInt(), freeRamMb),
+            detailMsg,
             width / 2,
             y + 52,
-            BedrockTheme.AMBER,
+            if (isManual) BedrockTheme.TEXT else BedrockTheme.AMBER,
         )
 
         val barW = cardW - 48
@@ -83,10 +90,11 @@ class TakeoverConfirmScreen(
             cpuLoadPercent / 100.0,
             BedrockTheme.cpuColor(cpuLoadPercent),
         )
+        val questionKey = if (isManual) "swapcraft.confirm.manual_question" else "swapcraft.confirm.question"
         BedrockTheme.drawCenteredText(
             guiGraphics,
             font,
-            I18n.get("swapcraft.confirm.question"),
+            I18n.get(questionKey),
             width / 2,
             y + 92,
             BedrockTheme.MUTED,

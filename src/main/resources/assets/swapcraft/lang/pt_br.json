@@ -51,5 +51,10 @@
   "swapcraft.missing.searching": "Procurando Hopline para esta versão...",
   "swapcraft.missing.downloading": "Baixando %s...",
   "swapcraft.missing.installed": "Instalado! Reinicie o Minecraft para ativar.",
-  "swapcraft.missing.error": "Erro: %s"
+  "swapcraft.missing.error": "Erro: %s",
+  "swapcraft.hub.btn.pass_host": "Passar Host",
+  "swapcraft.hub.pass_sent": "Convite enviado para %s",
+  "swapcraft.confirm.manual_title": "Pedido manual de troca de host",
+  "swapcraft.confirm.manual_detail": "%s quer passar a hospedagem para voce",
+  "swapcraft.confirm.manual_question": "Aceitar e virar o novo host?"
 }

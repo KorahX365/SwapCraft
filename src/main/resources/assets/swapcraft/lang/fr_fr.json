@@ -51,5 +51,10 @@
   "swapcraft.missing.searching": "Recherche de Hopline pour cette version...",
   "swapcraft.missing.downloading": "Téléchargement de %s...",
   "swapcraft.missing.installed": "Installé ! Redémarrez Minecraft pour activer SwapCraft.",
-  "swapcraft.missing.error": "Erreur : %s"
+  "swapcraft.missing.error": "Erreur : %s",
+  "swapcraft.hub.btn.pass_host": "Ceder Hote",
+  "swapcraft.hub.pass_sent": "Invitation envoyee a %s",
+  "swapcraft.confirm.manual_title": "Demande manuelle de transfert",
+  "swapcraft.confirm.manual_detail": "%s souhaite vous ceder l hebergement",
+  "swapcraft.confirm.manual_question": "Accepter et devenir le nouvel hote ?"
 }

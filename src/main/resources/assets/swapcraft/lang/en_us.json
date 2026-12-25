@@ -51,5 +51,10 @@
   "swapcraft.missing.searching": "Finding Hopline for this version...",
   "swapcraft.missing.downloading": "Downloading %s...",
   "swapcraft.missing.installed": "Installed! Restart Minecraft to enable SwapCraft.",
-  "swapcraft.missing.error": "Error: %s"
+  "swapcraft.missing.error": "Error: %s",
+  "swapcraft.hub.btn.pass_host": "Pass Host",
+  "swapcraft.hub.pass_sent": "Invite sent to %s",
+  "swapcraft.confirm.manual_title": "Manual host transfer request",
+  "swapcraft.confirm.manual_detail": "%s wants to pass hosting duties to you",
+  "swapcraft.confirm.manual_question": "Accept and become the new host?"
 }

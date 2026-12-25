@@ -91,6 +91,7 @@ data class HandoffOfferPayload(
     val autoTakeover: Boolean,
     val currentHostName: String,
     val currentHostScore: Double,
+    val isManual: Boolean = false,
 ) : CustomPacketPayload {
     override fun type() = TYPE
 
@@ -105,6 +106,7 @@ data class HandoffOfferPayload(
             autoTakeover = buf.readBoolean(),
             currentHostName = buf.readUtf(),
             currentHostScore = buf.readDouble(),
+            isManual = buf.readBoolean(),
         )
     }
 
@@ -112,6 +114,7 @@ data class HandoffOfferPayload(
         buf.writeBoolean(autoTakeover)
         buf.writeUtf(currentHostName)
         buf.writeDouble(currentHostScore)
+        buf.writeBoolean(isManual)
     }
 }
 
@@ -230,12 +233,14 @@ data class HandoffOfferPayload(
     val autoTakeover: Boolean,
     val currentHostName: String,
     val currentHostScore: Double,
+    val isManual: Boolean = false,
 ) {
     companion object {
         fun read(buf: FriendlyByteBuf) = HandoffOfferPayload(
             autoTakeover = buf.readBoolean(),
             currentHostName = buf.readUtf(),
             currentHostScore = buf.readDouble(),
+            isManual = buf.readBoolean(),
         )
     }
 
@@ -243,6 +248,7 @@ data class HandoffOfferPayload(
         buf.writeBoolean(autoTakeover)
         buf.writeUtf(currentHostName)
         buf.writeDouble(currentHostScore)
+        buf.writeBoolean(isManual)
     }
 }
 
@@ -312,6 +318,7 @@ data class HandoffTransferringPayload(
 //?}
 
 data class HostSummary(val name: String, val score: Double)
+data class PeerEntry(val uuid: UUID, val name: String, val score: Double, val isBusy: Boolean)
 
 object HandoffCoordinator {
     private val latestGuestMetrics = ConcurrentHashMap<UUID, Pair<String, SystemSnapshot>>()
@@ -338,6 +345,37 @@ object HandoffCoordinator {
 
     fun peerSnapshotsSummary(): List<String> =
         latestGuestMetrics.values.map { (name, s) -> "$name (${s.score.toInt()})" }
+
+    fun peerEntries(): List<PeerEntry> =
+        latestGuestMetrics.entries.map { (uuid, pair) ->
+            PeerEntry(uuid = uuid, name = pair.first, score = pair.second.score, isBusy = pair.second.isBusy)
+        }
+
+    fun requestManualHandoff(targetUuid: UUID): Boolean {
+        val server = Minecraft.getInstance().singleplayerServer ?: return false
+        if (!handoffInProgress.compareAndSet(false, true)) return false
+        val player = server.playerList.getPlayer(targetUuid)
+        if (player == null) {
+            handoffInProgress.set(false)
+            return false
+        }
+        val hostSnap = ResourceMonitor.sample()
+        val hostName = server.singleplayerProfile?.name ?: "Host"
+        val offer = HandoffOfferPayload(
+            autoTakeover = false,
+            currentHostName = hostName,
+            currentHostScore = hostSnap.score,
+            isManual = true,
+        )
+        server.execute {
+            if (!player.hasDisconnected()) {
+                sendOfferPacket(player, offer)
+            } else {
+                handoffInProgress.set(false)
+            }
+        }
+        return true
+    }
 
     fun onGuestMetrics(
         server: MinecraftServer,
@@ -468,6 +506,16 @@ object HandoffCoordinator {
         )
     }
 
+    private fun sendOfferPacket(player: ServerPlayer, payload: HandoffOfferPayload) {
+        //? if >=1.20.5 {
+        ServerPlayNetworking.send(player, payload)
+        //?} else {
+        /*val out = FriendlyByteBuf(Unpooled.buffer())
+        payload.write(out)
+        ServerPlayNetworking.send(player, SwapCraftChannels.HANDOFF_OFFER, out)*/
+        //?}
+    }
+
     private fun sendTransferring(player: ServerPlayer, payload: HandoffTransferringPayload) {
         //? if >=1.20.5 {
         ServerPlayNetworking.send(player, payload)
@@ -503,7 +551,7 @@ object HandoffCoordinator {
 
     fun onClientOffer(offer: HandoffOfferPayload, sendReady: (HandoffReadyPayload) -> Unit) {
         val snap = ResourceMonitor.sample()
-        val shouldAuto = offer.autoTakeover && (!snap.isBusy || !SwapCraftConfig.settings.askWhenBusy)
+        val shouldAuto = !offer.isManual && offer.autoTakeover && (!snap.isBusy || !SwapCraftConfig.settings.askWhenBusy)
         if (shouldAuto) {
             showProgress(I18n.get("swapcraft.progress.accept_title"), I18n.get("swapcraft.progress.accept_detail"), 0.1)
             sendReady(HandoffReadyPayload(HandoffReadyPayload.PHASE_ACCEPT, accepted = true, targetHost = "", targetPort = 0))
@@ -519,6 +567,7 @@ object HandoffCoordinator {
                     localScore = snap.score,
                     cpuLoadPercent = snap.cpuLoadPercent,
                     freeRamMb = snap.freeMemoryMb,
+                    isManual = offer.isManual,
                 ) { accepted ->
                     if (accepted) {
                         showProgress(I18n.get("swapcraft.progress.accept_title"), I18n.get("swapcraft.progress.accept_detail"), 0.1)

@@ -51,5 +51,10 @@
   "swapcraft.missing.searching": "Поиск Hopline для этой версии...",
   "swapcraft.missing.downloading": "Скачивание %s...",
   "swapcraft.missing.installed": "Установлено! Перезапустите Minecraft.",
-  "swapcraft.missing.error": "Ошибка: %s"
+  "swapcraft.missing.error": "Ошибка: %s",
+  "swapcraft.hub.btn.pass_host": "Передать хост",
+  "swapcraft.hub.pass_sent": "Запрос отправлен: %s",
+  "swapcraft.confirm.manual_title": "Запрос передачи хоста",
+  "swapcraft.confirm.manual_detail": "%s хочет передать вам роль хоста",
+  "swapcraft.confirm.manual_question": "Принять и стать новым хостом?"
 }

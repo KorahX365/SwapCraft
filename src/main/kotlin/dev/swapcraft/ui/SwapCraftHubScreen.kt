@@ -19,12 +19,30 @@ class SwapCraftHubScreen(
     private var autoSwapBtn: Button? = null
     private var askBusyBtn: Button? = null
     private var telemetryBtn: Button? = null
+    private var passNotice: String? = null
 
     override fun init() {
         val cardW = 360.coerceAtMost(width - 24)
         val x = (width - cardW) / 2
-        val y = (height - 220) / 2
-        val bottomY = y + 188
+        val y = (height - 236) / 2
+        val bottomY = y + 204
+        val listY = y + 34 + 82 + 10
+
+        val mc = Minecraft.getInstance()
+        if (mc.hasSingleplayerServer()) {
+            val peers = HandoffCoordinator.peerEntries().take(2)
+            peers.forEachIndexed { idx, peer ->
+                val rowY = listY + 23 + idx * 21
+                addRenderableWidget(
+                    Button.builder(Component.translatable("swapcraft.hub.btn.pass_host")) { btn ->
+                        if (HandoffCoordinator.requestManualHandoff(peer.uuid)) {
+                            passNotice = I18n.get("swapcraft.hub.pass_sent", peer.name)
+                            btn.active = false
+                        }
+                    }.bounds(x + cardW - 94, rowY, 74, 16).build()
+                )
+            }
+        }
 
         autoSwapBtn = addRenderableWidget(
             Button.builder(autoSwapLabel()) {
@@ -82,7 +100,7 @@ class SwapCraftHubScreen(
         guiGraphics.fill(0, 0, width, height, BedrockTheme.BACKDROP)
 
         val cardW = 360.coerceAtMost(width - 24)
-        val cardH = 220
+        val cardH = 236
         val x = (width - cardW) / 2
         val y = (height - cardH) / 2
 
@@ -145,16 +163,22 @@ class SwapCraftHubScreen(
 
         // Candidates summary card
         val listY = cardY + subH + 10
-        val listH = 52
+        val listH = 68
         BedrockTheme.drawCard(guiGraphics, x + 12, listY, cardW - 24, listH, accentTop = false)
-        guiGraphics.text(font, I18n.get("swapcraft.hub.players"), x + 20, listY + 9, BedrockTheme.TEXT)
-        val peers = HandoffCoordinator.peerSnapshotsSummary()
-        val peerLine = if (peers.isEmpty()) {
-            I18n.get("swapcraft.hub.players.none")
-        } else {
-            peers.take(2).joinToString("  |  ")
+        guiGraphics.text(font, I18n.get("swapcraft.hub.players"), x + 20, listY + 8, BedrockTheme.TEXT)
+        passNotice?.let { notice ->
+            guiGraphics.text(font, notice, x + cardW - font.width(notice) - 20, listY + 8, BedrockTheme.ACCENT)
         }
-        guiGraphics.text(font, peerLine, x + 20, listY + 26, BedrockTheme.MUTED)
+        val peers = HandoffCoordinator.peerEntries().take(2)
+        if (peers.isEmpty()) {
+            guiGraphics.text(font, I18n.get("swapcraft.hub.players.none"), x + 20, listY + 26, BedrockTheme.MUTED)
+        } else {
+            peers.forEachIndexed { idx, peer ->
+                val rowY = listY + 26 + idx * 21
+                val stateLabel = if (peer.isBusy) I18n.get("swapcraft.hub.status.busy") else I18n.get("swapcraft.hub.status.free")
+                guiGraphics.text(font, "${peer.name} (${peer.score.toInt()}) · $stateLabel", x + 20, rowY, BedrockTheme.MUTED)
+            }
+        }
 
         //? if >=26.4 {
         super.extractRenderState(guiGraphics)

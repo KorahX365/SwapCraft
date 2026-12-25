@@ -51,5 +51,10 @@
   "swapcraft.missing.searching": "Buscando Hopline para esta versión...",
   "swapcraft.missing.downloading": "Descargando %s...",
   "swapcraft.missing.installed": "¡Instalado! Reinicia Minecraft para activar SwapCraft.",
-  "swapcraft.missing.error": "Error: %s"
+  "swapcraft.missing.error": "Error: %s",
+  "swapcraft.hub.btn.pass_host": "Ceder Host",
+  "swapcraft.hub.pass_sent": "Invitacion enviada a %s",
+  "swapcraft.confirm.manual_title": "Solicitud de relevo manual",
+  "swapcraft.confirm.manual_detail": "%s quiere pasarte el host del mundo",
+  "swapcraft.confirm.manual_question": "¿Aceptar y convertirte en el nuevo host?"
 }

@@ -51,5 +51,10 @@
   "swapcraft.missing.searching": "対応する Hopline を検索中...",
   "swapcraft.missing.downloading": "%s をダウンロード中...",
   "swapcraft.missing.installed": "インストール完了！Minecraftを再起動してください。",
-  "swapcraft.missing.error": "エラー: %s"
+  "swapcraft.missing.error": "エラー: %s",
+  "swapcraft.hub.btn.pass_host": "ホスト譲渡",
+  "swapcraft.hub.pass_sent": "%s に招待を送信しました",
+  "swapcraft.confirm.manual_title": "手動ホスト引き継ぎ要求",
+  "swapcraft.confirm.manual_detail": "%s がホストをあなたに譲りたいです",
+  "swapcraft.confirm.manual_question": "承認して新しいホストになりますか？"
 }
