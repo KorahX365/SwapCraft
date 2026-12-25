@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking
+import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.network.FriendlyByteBuf
 import org.slf4j.LoggerFactory
 
@@ -23,7 +24,12 @@ object SwapCraftMod : ModInitializer {
     val LOG = LoggerFactory.getLogger(MOD_ID)
 
     override fun onInitialize() {
-        LOG.info("SwapCraft initializing (RustNative={})", RustNative.isAvailable)
+        val hasHopline = FabricLoader.getInstance().isModLoaded("hopline")
+        LOG.info("SwapCraft initializing (RustNative={}, hopline={})", RustNative.isAvailable, hasHopline)
+        if (!hasHopline) {
+            LOG.warn("Hopline is not installed; SwapCraft networking disabled until Hopline is added.")
+            return
+        }
 
         //? if >=1.20.5 {
         PayloadTypeRegistry.serverboundPlay().register(MetricsPayload.TYPE, MetricsPayload.CODEC)

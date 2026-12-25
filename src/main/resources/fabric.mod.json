@@ -29,7 +29,9 @@
     "minecraft": "${mc_compat}",
     "java": ">=${java_ver}",
     "fabric-api": "*",
-    "fabric-language-kotlin": ">=1.14.4",
+    "fabric-language-kotlin": ">=1.14.4"
+  },
+  "recommends": {
     "hopline": ">=1.2.1"
   }
 }

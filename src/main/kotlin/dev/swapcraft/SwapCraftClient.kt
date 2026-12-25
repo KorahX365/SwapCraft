@@ -1,12 +1,7 @@
 package dev.swapcraft
 
 import com.mojang.blaze3d.platform.InputConstants
-import dev.hopline.client.status.StatusButton
-import dev.hopline.client.status.StatusSectionProvider
-import dev.hopline.client.status.StatusSections
-import dev.hopline.client.ui.InfoColumns
-import dev.hopline.compat.currentScreen
-import dev.hopline.compat.show
+import dev.swapcraft.bridge.HoplineBridge
 import dev.swapcraft.handoff.HandoffCoordinator
 import dev.swapcraft.handoff.HandoffOfferPayload
 import dev.swapcraft.handoff.HandoffReadyPayload
@@ -15,7 +10,7 @@ import dev.swapcraft.handoff.MetricsPayload
 import dev.swapcraft.handoff.SwapCraftChannels
 import dev.swapcraft.handoff.WorldChunkPayload
 import dev.swapcraft.metrics.ResourceMonitor
-import dev.swapcraft.ui.SwapCraftHubScreen
+import dev.swapcraft.ui.MissingHoplineScreen
 import io.netty.buffer.Unpooled
 import net.fabricmc.api.ClientModInitializer
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
@@ -25,13 +20,14 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper
 /*import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper*/
 //?}
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking
+import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.KeyMapping
-import net.minecraft.client.Minecraft
+import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.network.FriendlyByteBuf
-import net.minecraft.network.chat.Component
 
 object SwapCraftClient : ClientModInitializer {
     private var tickCounter = 0
+    private var promptedMissingHopline = false
 
     //? if >=26.1 {
     private val openHubKey: KeyMapping = KeyMappingHelper.registerKeyMapping(
@@ -62,6 +58,28 @@ object SwapCraftClient : ClientModInitializer {
     //?}
 
     override fun onInitializeClient() {
+        val hasHopline = FabricLoader.getInstance().isModLoaded("hopline")
+        if (!hasHopline) {
+            ClientTickEvents.END_CLIENT_TICK.register { client ->
+                if (!promptedMissingHopline) {
+                    //? if >=26.2 {
+                    val current = client.gui.screen()
+                    if (current is TitleScreen) {
+                        promptedMissingHopline = true
+                        client.gui.setScreen(MissingHoplineScreen(current))
+                    }
+                    //?} else {
+                    /*val current = client.screen
+                    if (current is TitleScreen) {
+                        promptedMissingHopline = true
+                        client.setScreen(MissingHoplineScreen(current))
+                    }*/
+                    //?}
+                }
+            }
+            return
+        }
+
         //? if >=1.20.5 {
         ClientPlayNetworking.registerGlobalReceiver(HandoffOfferPayload.TYPE) { payload, _ ->
             HandoffCoordinator.onClientOffer(payload) { ready ->
@@ -101,30 +119,11 @@ object SwapCraftClient : ClientModInitializer {
         }*/
         //?}
 
-        StatusSections.register(
-            object : StatusSectionProvider {
-                override val id: String = "swapcraft"
-                override val order: Int = 50
-                override fun title(): Component = Component.literal("SwapCraft")
-                override fun draw(cols: InfoColumns) {
-                    val snap = ResourceMonitor.sample()
-                    cols.item(
-                        Component.literal("Tu PC"),
-                        "Score ${snap.score.toInt()} (CPU ${snap.cpuLoadPercent.toInt()}%)",
-                    )
-                }
-
-                override fun buttons(): List<StatusButton> = listOf(
-                    StatusButton(Component.literal("Abrir SwapCraft Hub")) { screen ->
-                        Minecraft.getInstance().show(SwapCraftHubScreen(screen))
-                    }
-                )
-            }
-        )
+        HoplineBridge.registerStatusSection()
 
         ClientTickEvents.END_CLIENT_TICK.register { client ->
             while (openHubKey.consumeClick()) {
-                client.show(SwapCraftHubScreen(client.currentScreen))
+                HoplineBridge.openHub(client)
             }
 
             if (client.connection == null || client.hasSingleplayerServer()) {
