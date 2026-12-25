@@ -163,47 +163,4 @@ object PresenceClient {
             if (found != null) onFound(found)
         }
     }
-
-    fun publishHandoffTarget(handoffKey: String, inviteCode: String) {
-        if (handoffKey.isBlank() || inviteCode.isBlank()) return
-        val mc = Minecraft.getInstance()
-        val payload = JsonObject().apply {
-            addProperty("friend_id", "handoff_${handoffKey.take(32)}")
-            addProperty("player_name", mc.user.name)
-            addProperty("mc_version", localMcVersion())
-            addProperty("mode", "friends_world")
-            addProperty("world_code", handoffKey)
-            addProperty("join_target", inviteCode)
-        }
-        runCatching {
-            val req = HttpRequest.newBuilder(URI.create("$BASE_URL/v1/presence"))
-                .timeout(Duration.ofSeconds(4))
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(payload)))
-                .build()
-            http.send(req, HttpResponse.BodyHandlers.discarding())
-        }
-    }
-
-    fun awaitHandoffTarget(handoffKey: String, timeoutMs: Long = 7000L): String? {
-        if (handoffKey.isBlank()) return null
-        val encoded = URLEncoder.encode(handoffKey, StandardCharsets.UTF_8)
-        val deadline = System.currentTimeMillis() + timeoutMs
-        while (System.currentTimeMillis() < deadline) {
-            val invite = runCatching {
-                val req = HttpRequest.newBuilder(URI.create("$BASE_URL/v1/world-session?code=$encoded"))
-                    .timeout(Duration.ofSeconds(3))
-                    .GET()
-                    .build()
-                val res = http.send(req, HttpResponse.BodyHandlers.ofString())
-                if (res.statusCode() != 200) return@runCatching null
-                val root = gson.fromJson(res.body(), JsonObject::class.java)
-                val s = root.get("session")?.takeIf { it.isJsonObject }?.asJsonObject ?: return@runCatching null
-                s.get("join_target")?.asString?.takeIf { InviteFields.isInvite(it) }
-            }.getOrNull()
-            if (invite != null) return invite
-            Thread.sleep(300L)
-        }
-        return null
-    }
 }

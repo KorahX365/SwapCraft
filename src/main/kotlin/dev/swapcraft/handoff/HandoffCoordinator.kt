@@ -1,7 +1,7 @@
 package dev.swapcraft.handoff
 
+import dev.hopline.client.HoplineClient
 import dev.hopline.client.InviteFields
-import dev.hopline.client.status.HostStatusSources
 import dev.hopline.compat.connectToServer
 import dev.hopline.compat.currentScreen
 import dev.hopline.compat.leaveWorld
@@ -42,6 +42,7 @@ import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 object SwapCraftChannels {
@@ -365,12 +366,6 @@ object HandoffCoordinator {
     @Volatile
     var pendingPublishAfterLoad: Boolean = false
 
-    @Volatile
-    private var activeHandoffId: String? = null
-
-    @Volatile
-    private var pendingIncomingHandoffId: String? = null
-
     private fun recordScoreSample(name: String, score: Double) {
         synchronized(scoreHistory) {
             val q = scoreHistory.getOrPut(name) { ArrayDeque(MAX_SCORE_HISTORY) }
@@ -534,7 +529,6 @@ object HandoffCoordinator {
                     val packed = WorldSnapshotSync.packWorld(worldDir)
                     val chunks = WorldSnapshotSync.chunkArchive(packed.archiveBytes)
                     val transferId = UUID.randomUUID().toString().take(8)
-                    activeHandoffId = transferId
                     val worldId = "swapcraft_$transferId"
                     TelemetryClient.sendHandoff(
                         durationMs = System.currentTimeMillis() - startedAt,
@@ -573,28 +567,20 @@ object HandoffCoordinator {
         }
 
         ioExecutor.submit {
-            val handoffId = activeHandoffId
-            activeHandoffId = null
-            val hoplineInvite = if (handoffId != null) {
-                PresenceClient.awaitHandoffTarget("handoff:$handoffId", timeoutMs = 7000L)
-            } else {
-                Thread.sleep(2500L)
-                null
-            }
-            val finalTarget = hoplineInvite ?: payload.targetHost
-            SwapCraftMod.LOG.info("Resolved handoff reconnect target (hoplineInvite={})", InviteFields.isInvite(finalTarget))
+            Thread.sleep(1500L)
+            SwapCraftMod.LOG.info("Reconnecting players to handoff target (hoplineInvite={})", InviteFields.isInvite(payload.targetHost))
 
             server.execute {
                 for (other in server.playerList.players) {
                     if (other.uuid != player.uuid) {
-                        sendTransferToPeer(other, finalTarget, payload.targetPort)
+                        sendTransferToPeer(other, payload.targetHost, payload.targetPort)
                     }
                 }
                 handoffInProgress.set(false)
 
                 val mc = Minecraft.getInstance()
                 mc.execute {
-                    reconnectClient(finalTarget, payload.targetPort)
+                    reconnectClient(payload.targetHost, payload.targetPort)
                 }
             }
         }
@@ -746,12 +732,21 @@ object HandoffCoordinator {
                         return@submit
                     }
 
-                    val hostIp = detectLocalIpv4()
                     val port = SwapCraftConfig.settings.preferredPort
+
+                    showProgress(I18n.get("swapcraft.progress.boot_title"), I18n.get("swapcraft.progress.boot_detail"), 0.92)
+                    val prewarmedInvite = runCatching {
+                        HoplineClient.prewarmHost(
+                            worldName = cleanWorldId,
+                            worldDir = targetDir,
+                            port = port,
+                        ).get(6L, TimeUnit.SECONDS)
+                    }.getOrNull()?.takeIf { InviteFields.isInvite(it) }
+                    val targetHost = prewarmedInvite ?: detectLocalIpv4()
+                    SwapCraftMod.LOG.info("Prewarmed handoff target (hoplineInvite={})", InviteFields.isInvite(targetHost))
 
                     showProgress(I18n.get("swapcraft.progress.boot_title"), I18n.get("swapcraft.progress.boot_detail"), 0.95)
                     pendingPublishAfterLoad = true
-                    pendingIncomingHandoffId = payload.transferId
                     val sentFuture = CompletableFuture<Unit>()
                     mc.execute {
                         try {
@@ -759,7 +754,7 @@ object HandoffCoordinator {
                                 HandoffReadyPayload(
                                     phase = HandoffReadyPayload.PHASE_WORLD_READY,
                                     accepted = true,
-                                    targetHost = hostIp,
+                                    targetHost = targetHost,
                                     targetPort = port,
                                 )
                             )
@@ -805,8 +800,6 @@ object HandoffCoordinator {
             return
         }
         pendingPublishAfterLoad = false
-        val handoffId = pendingIncomingHandoffId
-        pendingIncomingHandoffId = null
         val port = SwapCraftConfig.settings.preferredPort
         //? if >=1.20.5 {
         val allowCheats = SwapCraftConfig.settings.allowCheatsOnHost || integrated.worldData.isAllowCommands
@@ -815,22 +808,7 @@ object HandoffCoordinator {
         //?}
         server.execute {
             publishLan(integrated, integrated.defaultGameType, allowCheats, port)
-        }
-        if (handoffId != null) {
-            ioExecutor.submit {
-                val deadline = System.currentTimeMillis() + 5000L
-                var invite: String? = null
-                while (System.currentTimeMillis() < deadline && invite == null) {
-                    invite = runCatching { HostStatusSources.active()?.inviteCode() }
-                        .getOrNull()
-                        ?.takeIf { InviteFields.isInvite(it) }
-                    if (invite == null) Thread.sleep(150L)
-                }
-                if (invite != null) {
-                    PresenceClient.publishHandoffTarget("handoff:$handoffId", invite)
-                    SwapCraftMod.LOG.info("Published automatic Hopline handoff invite for {}", handoffId)
-                }
-            }
+            HoplineClient.adoptPrewarmedHost(integrated, port)
         }
         activeProgressScreen = null
     }

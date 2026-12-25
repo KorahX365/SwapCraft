@@ -7,7 +7,7 @@ mod.license = "CC-BY-NC-4.0"
 mod.description = "Automatic P2P host migration based on real-time RAM and CPU availability, with seamless player transfers and Rust-accelerated snapshots."
 
 deps.fabric_loader = "0.20.1"
-deps.hopline = "1.2.1"
+deps.hopline = "1.2.2"
 loomx.loom_version = "1.19.7"
 
 [fabric."1.20.1"]
