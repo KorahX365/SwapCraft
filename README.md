@@ -16,3 +16,8 @@ Instead of keeping the session on a weak or overloaded PC, SwapCraft monitors ea
 - Requires Fabric Loader, Fabric API, Fabric Language Kotlin, and Hopline on both host and joining clients (Minecraft `1.20.1 – 26.4.1`).
 - How transfers work: the current host saves the world, compresses a snapshot (using a bundled Rust native library for Windows/Linux x64, with a Java fallback), sends it to the new host over the active Minecraft/Hopline connection, and transfers connected players directly (`ClientboundTransferPacket` on 1.20.5+, automatic reconnect on 1.20.1–1.20.4).
 - Network and data disclosure: SwapCraft only sends your local CPU load, free RAM, core count, and world save data to the current or incoming session host over the game connection. No third-party cloud storage or analytics servers are used (peer connectivity is handled by Hopline, which may use a NAT-traversal relay when direct P2P is unavailable).
+
+### Links
+- Website: [mods.korahx.com/swapcraft](https://mods.korahx.com/swapcraft)
+- Socials: [korahx.com/socials](https://korahx.com/socials) · [GitHub](https://github.com/KorahX365) · [YouTube](https://www.youtube.com/@KorahX) · [Twitch](https://www.twitch.tv/korahx_) · [X](https://x.com/korahx_) · `hola@korahx.com`
+
