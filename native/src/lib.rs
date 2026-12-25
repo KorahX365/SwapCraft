@@ -66,3 +66,38 @@ pub extern "system" fn Java_dev_swapcraft_nativebridge_RustNative_sha256Hex(
         .map(JString::into_raw)
         .unwrap_or(std::ptr::null_mut())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn deflate_inflate_roundtrip() {
+        let input = b"SwapCraft world snapshot chunk data ".repeat(32);
+        let mut compressor = Compressor::new(CompressionLvl::default());
+        let mut compressed = vec![0u8; compressor.deflate_compress_bound(input.len())];
+        let written = compressor.deflate_compress(&input, &mut compressed).unwrap();
+
+        let mut decompressor = Decompressor::new();
+        let mut out = vec![0u8; input.len()];
+        let read = decompressor
+            .deflate_decompress(&compressed[..written], &mut out)
+            .unwrap();
+        assert_eq!(read, input.len());
+        assert_eq!(out, input);
+    }
+
+    #[test]
+    fn sha256_matches_known_vector() {
+        let digest = Sha256::digest(b"abc");
+        let mut hex = String::with_capacity(64);
+        for b in digest {
+            use std::fmt::Write;
+            let _ = write!(hex, "{b:02x}");
+        }
+        assert_eq!(
+            hex,
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+    }
+}

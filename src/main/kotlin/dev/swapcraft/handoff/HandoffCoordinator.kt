@@ -1,5 +1,6 @@
 package dev.swapcraft.handoff
 
+import dev.hopline.client.InviteFields
 import dev.hopline.compat.connectToServer
 import dev.hopline.compat.currentScreen
 import dev.hopline.compat.leaveWorld
@@ -472,6 +473,15 @@ object HandoffCoordinator {
             return
         }
 
+        if (payload.phase == HandoffReadyPayload.PHASE_WORLD_READY) {
+            SwapCraftMod.LOG.info(
+                "New host {} is ready at {}:{}",
+                player.name.string,
+                payload.targetHost,
+                payload.targetPort,
+            )
+        }
+
         ioExecutor.submit {
             Thread.sleep(2500L)
             server.execute {
@@ -497,13 +507,18 @@ object HandoffCoordinator {
             "$targetHost:$targetPort",
             0.9,
         )
+        SwapCraftMod.LOG.info("Reconnecting client to {}:{}", targetHost, targetPort)
         mc.leaveWorld(screen)
-        connectToServer(
-            screen,
-            mc,
-            ServerAddress.parseString("$targetHost:$targetPort"),
-            otherServerData("SwapCraft", "$targetHost:$targetPort"),
-        )
+        if (InviteFields.isInvite(targetHost)) {
+            InviteFields.join(screen, otherServerData("SwapCraft", targetHost))
+        } else {
+            connectToServer(
+                screen,
+                mc,
+                ServerAddress.parseString("$targetHost:$targetPort"),
+                otherServerData("SwapCraft", "$targetHost:$targetPort"),
+            )
+        }
     }
 
     private fun sendOfferPacket(player: ServerPlayer, payload: HandoffOfferPayload) {
@@ -624,14 +639,25 @@ object HandoffCoordinator {
 
                     showProgress(I18n.get("swapcraft.progress.boot_title"), I18n.get("swapcraft.progress.boot_detail"), 0.95)
                     pendingPublishAfterLoad = true
-                    sendReady(
-                        HandoffReadyPayload(
-                            phase = HandoffReadyPayload.PHASE_WORLD_READY,
-                            accepted = true,
-                            targetHost = hostIp,
-                            targetPort = port,
-                        )
-                    )
+                    val sentFuture = CompletableFuture<Unit>()
+                    mc.execute {
+                        try {
+                            sendReady(
+                                HandoffReadyPayload(
+                                    phase = HandoffReadyPayload.PHASE_WORLD_READY,
+                                    accepted = true,
+                                    targetHost = hostIp,
+                                    targetPort = port,
+                                )
+                            )
+                            sentFuture.complete(Unit)
+                        } catch (t: Throwable) {
+                            sentFuture.completeExceptionally(t)
+                        }
+                    }
+                    sentFuture.get()
+                    // Allow Netty time to flush PHASE_WORLD_READY before closing the old connection.
+                    Thread.sleep(500L)
 
                     mc.execute {
                         val prog = activeProgressScreen ?: HandoffProgressScreen()

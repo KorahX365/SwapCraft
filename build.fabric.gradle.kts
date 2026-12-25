@@ -30,6 +30,8 @@ dependencies {
     modImplementation("net.fabricmc.fabric-api:fabric-api:${sc.properties["deps.fabric_api"]}")
     modImplementation("net.fabricmc:fabric-language-kotlin:${sc.properties["deps.flk"]}")
     modImplementation("dev.hopline:hopline-fabric-${sc.current.version}:${sc.properties["deps.hopline"]}")
+
+    testImplementation(kotlin("test"))
 }
 
 loom {
