@@ -5,6 +5,7 @@ import dev.swapcraft.ui.BedrockTheme
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.screens.Screen
+import net.minecraft.client.resources.language.I18n
 import net.minecraft.network.chat.Component
 
 class TakeoverConfirmScreen(
@@ -24,14 +25,14 @@ class TakeoverConfirmScreen(
         val buttonY = y + 122
 
         addRenderableWidget(
-            Button.builder(Component.literal("Tomar el relevo")) {
+            Button.builder(Component.translatable("swapcraft.confirm.accept")) {
                 minecraft?.show(parent)
                 onDecision(true)
             }.bounds(x + 16, buttonY, 138, 20).build()
         )
 
         addRenderableWidget(
-            Button.builder(Component.literal("Seguir como invitado")) {
+            Button.builder(Component.translatable("swapcraft.confirm.decline")) {
                 minecraft?.show(parent)
                 onDecision(false)
             }.bounds(x + cardW - 154, buttonY, 138, 20).build()
@@ -53,11 +54,11 @@ class TakeoverConfirmScreen(
         val y = (height - cardH) / 2
 
         BedrockTheme.drawCard(guiGraphics, x, y, cardW, cardH, accentTop = true)
-        BedrockTheme.drawCenteredText(guiGraphics, font, "Tu PC puede mejorar la partida", width / 2, y + 14, BedrockTheme.TEXT)
+        BedrockTheme.drawCenteredText(guiGraphics, font, I18n.get("swapcraft.confirm.title"), width / 2, y + 14, BedrockTheme.TEXT)
         BedrockTheme.drawCenteredText(
             guiGraphics,
             font,
-            "Host actual: $currentHostName (Score ${currentHostScore.toInt()})  ->  Tú: ${localScore.toInt()}",
+            I18n.get("swapcraft.confirm.comparison", currentHostName, currentHostScore.toInt(), localScore.toInt()),
             width / 2,
             y + 32,
             BedrockTheme.CYAN,
@@ -66,7 +67,7 @@ class TakeoverConfirmScreen(
         BedrockTheme.drawCenteredText(
             guiGraphics,
             font,
-            "Tu equipo está ocupado ahora (CPU ${cpuLoadPercent.toInt()}%, ${freeRamMb} MB libres)",
+            I18n.get("swapcraft.confirm.busy", cpuLoadPercent.toInt(), freeRamMb),
             width / 2,
             y + 52,
             BedrockTheme.AMBER,
@@ -85,7 +86,7 @@ class TakeoverConfirmScreen(
         BedrockTheme.drawCenteredText(
             guiGraphics,
             font,
-            "¿Quieres tomar el relevo igualmente?",
+            I18n.get("swapcraft.confirm.question"),
             width / 2,
             y + 92,
             BedrockTheme.MUTED,

@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.screens.Screen
+import net.minecraft.client.resources.language.I18n
 import net.minecraft.network.chat.Component
 
 class SwapCraftHubScreen(
@@ -53,22 +54,22 @@ class SwapCraftHubScreen(
         )
 
         addRenderableWidget(
-            Button.builder(Component.literal("Cerrar")) {
+            Button.builder(Component.translatable("swapcraft.hub.btn.close")) {
                 minecraft?.show(parent)
             }.bounds(x + cardW - 70, bottomY, 58, 20).build()
         )
     }
 
-    private fun autoSwapLabel(): Component = Component.literal(
-        if (SwapCraftConfig.settings.autoSwapEnabled) "Auto: ON" else "Auto: OFF"
+    private fun autoSwapLabel(): Component = Component.translatable(
+        if (SwapCraftConfig.settings.autoSwapEnabled) "swapcraft.hub.btn.auto_on" else "swapcraft.hub.btn.auto_off"
     )
 
-    private fun askBusyLabel(): Component = Component.literal(
-        if (SwapCraftConfig.settings.askWhenBusy) "Ocupado: ON" else "Ocupado: OFF"
+    private fun askBusyLabel(): Component = Component.translatable(
+        if (SwapCraftConfig.settings.askWhenBusy) "swapcraft.hub.btn.busy_on" else "swapcraft.hub.btn.busy_off"
     )
 
-    private fun telemetryLabel(): Component = Component.literal(
-        if (SwapCraftConfig.settings.telemetryEnabled) "Stats: ON" else "Stats: OFF"
+    private fun telemetryLabel(): Component = Component.translatable(
+        if (SwapCraftConfig.settings.telemetryEnabled) "swapcraft.hub.btn.stats_on" else "swapcraft.hub.btn.stats_off"
     )
 
     //? if >=26.4 {
@@ -91,12 +92,12 @@ class SwapCraftHubScreen(
         guiGraphics.fill(x + 1, y + 1, x + cardW - 1, y + 3, BedrockTheme.ACCENT)
 
         // Header
-        guiGraphics.text(font, "SwapCraft", x + 14, y + 12, BedrockTheme.TEXT)
+        guiGraphics.text(font, I18n.get("swapcraft.hub.title"), x + 14, y + 12, BedrockTheme.TEXT)
         val mc = Minecraft.getInstance()
         val roleText = when {
-            mc.hasSingleplayerServer() -> "HOST"
-            mc.connection != null -> "INVITADO"
-            else -> "MENÚ"
+            mc.hasSingleplayerServer() -> I18n.get("swapcraft.hub.role.host")
+            mc.connection != null -> I18n.get("swapcraft.hub.role.guest")
+            else -> I18n.get("swapcraft.hub.role.menu")
         }
         val roleColor = if (mc.hasSingleplayerServer()) BedrockTheme.ACCENT else BedrockTheme.CYAN
         BedrockTheme.drawPill(guiGraphics, font, roleText, x + 78, y + 9, BedrockTheme.ACCENT_SOFT, roleColor)
@@ -112,10 +113,10 @@ class SwapCraftHubScreen(
         val subH = 82
 
         BedrockTheme.drawCard(guiGraphics, x + 12, cardY, subW, subH, accentTop = true)
-        guiGraphics.text(font, "Tu PC", x + 20, cardY + 10, BedrockTheme.TEXT)
-        guiGraphics.text(font, "Score ${snap.score.toInt()}", x + subW - 46, cardY + 10, BedrockTheme.ACCENT)
+        guiGraphics.text(font, I18n.get("swapcraft.hub.your_pc"), x + 20, cardY + 10, BedrockTheme.TEXT)
+        guiGraphics.text(font, I18n.get("swapcraft.hub.score", snap.score.toInt()), x + subW - 46, cardY + 10, BedrockTheme.ACCENT)
 
-        guiGraphics.text(font, "CPU ${snap.cpuLoadPercent.toInt()}%", x + 20, cardY + 28, BedrockTheme.MUTED)
+        guiGraphics.text(font, I18n.get("swapcraft.hub.cpu", snap.cpuLoadPercent.toInt()), x + 20, cardY + 28, BedrockTheme.MUTED)
         BedrockTheme.drawProgressBar(
             guiGraphics,
             x + 20,
@@ -126,7 +127,7 @@ class SwapCraftHubScreen(
             BedrockTheme.cpuColor(snap.cpuLoadPercent),
         )
 
-        val ramGb = String.format("%.1f GB libres", snap.freeMemoryMb / 1024.0)
+        val ramGb = I18n.get("swapcraft.hub.ram_free", String.format("%.1f", snap.freeMemoryMb / 1024.0))
         guiGraphics.text(font, ramGb, x + 20, cardY + 52, BedrockTheme.MUTED)
         val ramRatio = if (snap.totalMemoryMb > 0) snap.freeMemoryMb.toDouble() / snap.totalMemoryMb else 0.5
         BedrockTheme.drawProgressBar(guiGraphics, x + 20, cardY + 63, subW - 16, 6, ramRatio, BedrockTheme.CYAN)
@@ -135,10 +136,10 @@ class SwapCraftHubScreen(
         val rightX = x + 24 + subW
         BedrockTheme.drawCard(guiGraphics, rightX, cardY, subW, subH, accentTop = false)
         val hostInfo = HandoffCoordinator.currentHostSummary()
-        guiGraphics.text(font, "Host Actual", rightX + 10, cardY + 10, BedrockTheme.TEXT)
+        guiGraphics.text(font, I18n.get("swapcraft.hub.current_host"), rightX + 10, cardY + 10, BedrockTheme.TEXT)
         guiGraphics.text(font, hostInfo.name, rightX + 10, cardY + 26, BedrockTheme.CYAN)
-        guiGraphics.text(font, "Score: ${hostInfo.score.toInt()}", rightX + 10, cardY + 40, BedrockTheme.MUTED)
-        val statusMsg = if (snap.isBusy) "Estado: Ocupado" else "Estado: Libre"
+        guiGraphics.text(font, I18n.get("swapcraft.hub.score", hostInfo.score.toInt()), rightX + 10, cardY + 40, BedrockTheme.MUTED)
+        val statusMsg = I18n.get(if (snap.isBusy) "swapcraft.hub.status.busy" else "swapcraft.hub.status.free")
         val statusColor = if (snap.isBusy) BedrockTheme.AMBER else BedrockTheme.ACCENT
         guiGraphics.text(font, statusMsg, rightX + 10, cardY + 56, statusColor)
 
@@ -146,10 +147,10 @@ class SwapCraftHubScreen(
         val listY = cardY + subH + 10
         val listH = 52
         BedrockTheme.drawCard(guiGraphics, x + 12, listY, cardW - 24, listH, accentTop = false)
-        guiGraphics.text(font, "Jugadores conectados", x + 20, listY + 9, BedrockTheme.TEXT)
+        guiGraphics.text(font, I18n.get("swapcraft.hub.players"), x + 20, listY + 9, BedrockTheme.TEXT)
         val peers = HandoffCoordinator.peerSnapshotsSummary()
         val peerLine = if (peers.isEmpty()) {
-            "Sin invitados reportando métricas todavía"
+            I18n.get("swapcraft.hub.players.none")
         } else {
             peers.take(2).joinToString("  |  ")
         }

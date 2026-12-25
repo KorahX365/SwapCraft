@@ -2,13 +2,14 @@ package dev.swapcraft.ui
 
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.screens.Screen
+import net.minecraft.client.resources.language.I18n
 import net.minecraft.network.chat.Component
 
 class HandoffProgressScreen(
-    @Volatile var stageTitle: String = "Preparando relevo...",
-    @Volatile var stageDetail: String = "Sincronizando el mundo sin desconectar jugadores",
+    @Volatile var stageTitle: String = I18n.get("swapcraft.progress.default_title"),
+    @Volatile var stageDetail: String = I18n.get("swapcraft.progress.default_detail"),
     @Volatile var progress: Double = 0.05,
-) : Screen(Component.literal("SwapCraft — Relevo en curso")) {
+) : Screen(Component.translatable("swapcraft.hub.title")) {
 
     override fun shouldCloseOnEsc(): Boolean = false
 

@@ -18,6 +18,7 @@ import io.netty.buffer.Unpooled
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.resolver.ServerAddress
+import net.minecraft.client.resources.language.I18n
 import net.minecraft.client.server.IntegratedServer
 import net.minecraft.network.FriendlyByteBuf
 import net.minecraft.resources.Identifier
@@ -453,7 +454,11 @@ object HandoffCoordinator {
 
     fun reconnectClient(targetHost: String, targetPort: Int) {
         val mc = Minecraft.getInstance()
-        val screen = activeProgressScreen ?: HandoffProgressScreen("Conectando al nuevo host...", "$targetHost:$targetPort", 0.9)
+        val screen = activeProgressScreen ?: HandoffProgressScreen(
+            I18n.get("swapcraft.progress.connecting_title"),
+            "$targetHost:$targetPort",
+            0.9,
+        )
         mc.leaveWorld(screen)
         connectToServer(
             screen,
@@ -500,7 +505,7 @@ object HandoffCoordinator {
         val snap = ResourceMonitor.sample()
         val shouldAuto = offer.autoTakeover && (!snap.isBusy || !SwapCraftConfig.settings.askWhenBusy)
         if (shouldAuto) {
-            showProgress("Aceptando relevo...", "Preparando transferencia del mundo", 0.1)
+            showProgress(I18n.get("swapcraft.progress.accept_title"), I18n.get("swapcraft.progress.accept_detail"), 0.1)
             sendReady(HandoffReadyPayload(HandoffReadyPayload.PHASE_ACCEPT, accepted = true, targetHost = "", targetPort = 0))
             return
         }
@@ -516,7 +521,7 @@ object HandoffCoordinator {
                     freeRamMb = snap.freeMemoryMb,
                 ) { accepted ->
                     if (accepted) {
-                        showProgress("Aceptando relevo...", "Preparando transferencia del mundo", 0.1)
+                        showProgress(I18n.get("swapcraft.progress.accept_title"), I18n.get("swapcraft.progress.accept_detail"), 0.1)
                     }
                     sendReady(
                         HandoffReadyPayload(
@@ -545,8 +550,8 @@ object HandoffCoordinator {
 
         val pct = 0.15 + 0.65 * (incomingReceived.toDouble() / payload.totalChunks.coerceAtLeast(1))
         showProgress(
-            "Recibiendo mundo...",
-            "Bloque $incomingReceived / ${payload.totalChunks}",
+            I18n.get("swapcraft.progress.receiving_title"),
+            I18n.get("swapcraft.progress.receiving_detail", incomingReceived, payload.totalChunks),
             pct,
         )
 
@@ -557,7 +562,7 @@ object HandoffCoordinator {
 
             ioExecutor.submit {
                 try {
-                    showProgress("Descomprimiendo mundo...", "Verificando SHA-256 con Rust", 0.85)
+                    showProgress(I18n.get("swapcraft.progress.unpack_title"), I18n.get("swapcraft.progress.unpack_detail"), 0.85)
                     val baos = ByteArrayOutputStream()
                     for (c in completedChunks) baos.write(c)
 
@@ -568,7 +573,7 @@ object HandoffCoordinator {
                     val hostIp = detectLocalIpv4()
                     val port = SwapCraftConfig.settings.preferredPort
 
-                    showProgress("Arrancando servidor local...", "Publicando mundo para amigos", 0.95)
+                    showProgress(I18n.get("swapcraft.progress.boot_title"), I18n.get("swapcraft.progress.boot_detail"), 0.95)
                     pendingPublishAfterLoad = true
                     sendReady(
                         HandoffReadyPayload(
@@ -592,7 +597,11 @@ object HandoffCoordinator {
     }
 
     fun onTransferringNotice(newHostName: String) {
-        showProgress("Relevo en curso", "Transfiriendo partida a $newHostName...", 0.5)
+        showProgress(
+            I18n.get("swapcraft.progress.transferring_title"),
+            I18n.get("swapcraft.progress.transferring_detail", newHostName),
+            0.5,
+        )
     }
 
     fun onLocalServerStarted(server: MinecraftServer) {

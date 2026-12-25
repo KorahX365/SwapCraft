@@ -28,7 +28,7 @@ object HoplineBridge {
                 }
 
                 override fun buttons(): List<StatusButton> = listOf(
-                    StatusButton(Component.literal("Abrir SwapCraft Hub")) { screen ->
+                    StatusButton(Component.translatable("swapcraft.hopline.open_hub")) { screen ->
                         Minecraft.getInstance().show(SwapCraftHubScreen(screen))
                     }
                 )

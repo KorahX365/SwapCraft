@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.screens.Screen
+import net.minecraft.client.resources.language.I18n
 import net.minecraft.network.chat.Component
 import java.awt.Desktop
 import java.net.URI
@@ -21,7 +22,7 @@ class MissingHoplineScreen(
 ) : Screen(Component.literal("SwapCraft — Falta Hopline")) {
 
     @Volatile
-    private var statusLine: String = "Necesario para conectar amigos P2P sin abrir puertos"
+    private var statusLine: String = I18n.get("swapcraft.missing.subtitle")
 
     @Volatile
     private var progress: Double = -1.0
@@ -42,7 +43,7 @@ class MissingHoplineScreen(
 
         if (installedReadyRestart) {
             addRenderableWidget(
-                Button.builder(Component.literal("Cerrar juego para aplicar")) {
+                Button.builder(Component.translatable("swapcraft.missing.btn.restart")) {
                     Minecraft.getInstance().stop()
                 }.bounds(x + 16, btnY, cardW - 32, 20).build()
             )
@@ -50,20 +51,20 @@ class MissingHoplineScreen(
         }
 
         installBtn = addRenderableWidget(
-            Button.builder(Component.literal("Instalar automáticamente")) {
+            Button.builder(Component.translatable("swapcraft.missing.btn.install")) {
                 startInstall()
             }.bounds(x + 14, btnY, 152, 20).build()
         )
         installBtn?.active = !installing
 
         addRenderableWidget(
-            Button.builder(Component.literal("CurseForge")) {
+            Button.builder(Component.translatable("swapcraft.missing.btn.curseforge")) {
                 openUrl("https://www.curseforge.com/minecraft/mc-mods/hopline")
             }.bounds(x + 172, btnY, 82, 20).build()
         )
 
         addRenderableWidget(
-            Button.builder(Component.literal("Más tarde")) {
+            Button.builder(Component.translatable("swapcraft.missing.btn.later")) {
                 onClose()
             }.bounds(x + 260, btnY, cardW - 274, 20).build()
         )
@@ -93,7 +94,7 @@ class MissingHoplineScreen(
         installing = true
         installBtn?.active = false
         progress = 0.08
-        statusLine = "Buscando Hopline para esta versión..."
+        statusLine = I18n.get("swapcraft.missing.searching")
 
         thread(name = "SwapCraft-Hopline-Install", isDaemon = true) {
             try {
@@ -133,7 +134,7 @@ class MissingHoplineScreen(
                 }
 
                 progress = 0.35
-                statusLine = "Descargando $fileName..."
+                statusLine = I18n.get("swapcraft.missing.downloading", fileName)
 
                 val dlReq = HttpRequest.newBuilder(URI.create(downloadUrl))
                     .header("User-Agent", "SwapCraft/1.0")
@@ -151,7 +152,7 @@ class MissingHoplineScreen(
                 progress = 0.9
                 Files.move(tmp, dest, StandardCopyOption.REPLACE_EXISTING)
                 progress = 1.0
-                statusLine = "¡Instalado! Reinicia Minecraft para activar SwapCraft."
+                statusLine = I18n.get("swapcraft.missing.installed")
                 installedReadyRestart = true
                 installing = false
 
@@ -162,7 +163,7 @@ class MissingHoplineScreen(
             } catch (t: Throwable) {
                 installing = false
                 progress = -1.0
-                statusLine = "Error: ${t.message ?: "no se pudo descargar"}"
+                statusLine = I18n.get("swapcraft.missing.error", t.message ?: "error")
                 Minecraft.getInstance().execute {
                     installBtn?.active = true
                 }
@@ -185,11 +186,11 @@ class MissingHoplineScreen(
         val y = (height - cardH) / 2
 
         BedrockTheme.drawCard(guiGraphics, x, y, cardW, cardH, accentTop = true)
-        BedrockTheme.drawCenteredText(guiGraphics, font, "SwapCraft", width / 2, y + 14, BedrockTheme.ACCENT)
+        BedrockTheme.drawCenteredText(guiGraphics, font, I18n.get("swapcraft.hub.title"), width / 2, y + 14, BedrockTheme.ACCENT)
         BedrockTheme.drawCenteredText(
             guiGraphics,
             font,
-            "Falta la dependencia Hopline",
+            I18n.get("swapcraft.missing.title"),
             width / 2,
             y + 34,
             BedrockTheme.TEXT,
@@ -209,7 +210,7 @@ class MissingHoplineScreen(
             BedrockTheme.drawCenteredText(
                 guiGraphics,
                 font,
-                "Se descargará el .jar oficial en tu carpeta mods/",
+                I18n.get("swapcraft.missing.hint"),
                 width / 2,
                 y + 82,
                 BedrockTheme.CYAN,
