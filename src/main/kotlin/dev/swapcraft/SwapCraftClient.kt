@@ -10,6 +10,7 @@ import dev.swapcraft.handoff.MetricsPayload
 import dev.swapcraft.handoff.SwapCraftChannels
 import dev.swapcraft.handoff.WorldChunkPayload
 import dev.swapcraft.metrics.ResourceMonitor
+import dev.swapcraft.telemetry.TelemetryClient
 import dev.swapcraft.ui.MissingHoplineScreen
 import io.netty.buffer.Unpooled
 import net.fabricmc.api.ClientModInitializer
@@ -27,6 +28,7 @@ import net.minecraft.network.FriendlyByteBuf
 
 object SwapCraftClient : ClientModInitializer {
     private var tickCounter = 0
+    private var telemetryTicks = 0
     private var promptedMissingHopline = false
 
     //? if >=26.1 {
@@ -124,6 +126,17 @@ object SwapCraftClient : ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register { client ->
             while (openHubKey.consumeClick()) {
                 HoplineBridge.openHub(client)
+            }
+
+            if (client.connection != null || client.hasSingleplayerServer()) {
+                telemetryTicks++
+                if (telemetryTicks >= 6000) { // every 5 minutes
+                    telemetryTicks = 0
+                    val role = if (client.hasSingleplayerServer()) "host" else "guest"
+                    TelemetryClient.sendHeartbeat(role, 300)
+                }
+            } else {
+                telemetryTicks = 0
             }
 
             if (client.connection == null || client.hasSingleplayerServer()) {

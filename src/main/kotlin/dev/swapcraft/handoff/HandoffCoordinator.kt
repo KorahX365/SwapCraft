@@ -12,6 +12,7 @@ import dev.swapcraft.config.SwapCraftConfig
 import dev.swapcraft.metrics.ResourceMonitor
 import dev.swapcraft.metrics.SystemSnapshot
 import dev.swapcraft.sync.WorldSnapshotSync
+import dev.swapcraft.telemetry.TelemetryClient
 import dev.swapcraft.ui.HandoffProgressScreen
 import io.netty.buffer.Unpooled
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking
@@ -399,11 +400,16 @@ object HandoffCoordinator {
 
             ioExecutor.submit {
                 try {
+                    val startedAt = System.currentTimeMillis()
                     saveFuture.get()
                     val packed = WorldSnapshotSync.packWorld(worldDir)
                     val chunks = WorldSnapshotSync.chunkArchive(packed.archiveBytes)
                     val transferId = UUID.randomUUID().toString().take(8)
                     val worldId = "swapcraft_$transferId"
+                    TelemetryClient.sendHandoff(
+                        durationMs = System.currentTimeMillis() - startedAt,
+                        archiveKb = packed.archiveBytes.size / 1024,
+                    )
                     SwapCraftMod.LOG.info(
                         "Streaming world {} ({} files, {} KB compressed in {} chunks) to {}",
                         worldId,

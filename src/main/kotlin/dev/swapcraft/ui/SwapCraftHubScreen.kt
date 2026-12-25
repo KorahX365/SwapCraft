@@ -17,6 +17,7 @@ class SwapCraftHubScreen(
 
     private var autoSwapBtn: Button? = null
     private var askBusyBtn: Button? = null
+    private var telemetryBtn: Button? = null
 
     override fun init() {
         val cardW = 360.coerceAtMost(width - 24)
@@ -30,7 +31,7 @@ class SwapCraftHubScreen(
                 s.autoSwapEnabled = !s.autoSwapEnabled
                 SwapCraftConfig.save(s)
                 autoSwapBtn?.message = autoSwapLabel()
-            }.bounds(x + 12, bottomY, 110, 20).build()
+            }.bounds(x + 12, bottomY, 86, 20).build()
         )
 
         askBusyBtn = addRenderableWidget(
@@ -39,22 +40,35 @@ class SwapCraftHubScreen(
                 s.askWhenBusy = !s.askWhenBusy
                 SwapCraftConfig.save(s)
                 askBusyBtn?.message = askBusyLabel()
-            }.bounds(x + 128, bottomY, 122, 20).build()
+            }.bounds(x + 102, bottomY, 96, 20).build()
+        )
+
+        telemetryBtn = addRenderableWidget(
+            Button.builder(telemetryLabel()) {
+                val s = SwapCraftConfig.settings
+                s.telemetryEnabled = !s.telemetryEnabled
+                SwapCraftConfig.save(s)
+                telemetryBtn?.message = telemetryLabel()
+            }.bounds(x + 202, bottomY, 84, 20).build()
         )
 
         addRenderableWidget(
             Button.builder(Component.literal("Cerrar")) {
                 minecraft?.show(parent)
-            }.bounds(x + cardW - 92, bottomY, 80, 20).build()
+            }.bounds(x + cardW - 70, bottomY, 58, 20).build()
         )
     }
 
     private fun autoSwapLabel(): Component = Component.literal(
-        if (SwapCraftConfig.settings.autoSwapEnabled) "Auto-Relevo: ON" else "Auto-Relevo: OFF"
+        if (SwapCraftConfig.settings.autoSwapEnabled) "Auto: ON" else "Auto: OFF"
     )
 
     private fun askBusyLabel(): Component = Component.literal(
-        if (SwapCraftConfig.settings.askWhenBusy) "Preguntar ocupado: ON" else "Preguntar ocupado: OFF"
+        if (SwapCraftConfig.settings.askWhenBusy) "Ocupado: ON" else "Ocupado: OFF"
+    )
+
+    private fun telemetryLabel(): Component = Component.literal(
+        if (SwapCraftConfig.settings.telemetryEnabled) "Stats: ON" else "Stats: OFF"
     )
 
     //? if >=26.4 {

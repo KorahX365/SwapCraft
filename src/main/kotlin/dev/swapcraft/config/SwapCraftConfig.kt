@@ -4,11 +4,14 @@ import com.google.gson.GsonBuilder
 import net.fabricmc.loader.api.FabricLoader
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.UUID
 
 data class SwapCraftSettings(
     var autoSwapEnabled: Boolean = true,
     var askWhenBusy: Boolean = true,
     var preferredPort: Int = 25565,
+    var telemetryEnabled: Boolean = true,
+    var installId: String = UUID.randomUUID().toString(),
 )
 
 object SwapCraftConfig {
@@ -24,7 +27,12 @@ object SwapCraftConfig {
     private fun load(): SwapCraftSettings {
         return try {
             if (Files.exists(path)) {
-                gson.fromJson(Files.readString(path), SwapCraftSettings::class.java) ?: SwapCraftSettings()
+                val parsed = gson.fromJson(Files.readString(path), SwapCraftSettings::class.java) ?: SwapCraftSettings()
+                if (parsed.installId.isBlank()) {
+                    parsed.installId = UUID.randomUUID().toString()
+                    save(parsed)
+                }
+                parsed
             } else {
                 SwapCraftSettings().also { save(it) }
             }
