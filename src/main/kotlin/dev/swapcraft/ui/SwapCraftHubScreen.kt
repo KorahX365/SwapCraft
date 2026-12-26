@@ -23,6 +23,7 @@ class SwapCraftHubScreen(
     private var autoSwapBtn: Button? = null
     private var askBusyBtn: Button? = null
     private var passNotice: String? = null
+    private var peerPage: Int = 0
 
     private val seriesColors = intArrayOf(
         BedrockTheme.ACCENT,
@@ -41,7 +42,28 @@ class SwapCraftHubScreen(
 
         val mc = Minecraft.getInstance()
         if (mc.hasSingleplayerServer()) {
-            val peers = HandoffCoordinator.peerEntries().take(2)
+            val allPeers = HandoffCoordinator.peerEntries()
+            val maxPage = ((allPeers.size - 1).coerceAtLeast(0)) / 2
+            if (peerPage > maxPage) peerPage = maxPage
+            if (allPeers.size > 2) {
+                addRenderableWidget(
+                    Button.builder(Component.literal("<")) {
+                        if (peerPage > 0) {
+                            peerPage--
+                            rebuildWidgets()
+                        }
+                    }.bounds(x + cardW - 56, listY + 4, 18, 14).build()
+                ).active = peerPage > 0
+                addRenderableWidget(
+                    Button.builder(Component.literal(">")) {
+                        if (peerPage < maxPage) {
+                            peerPage++
+                            rebuildWidgets()
+                        }
+                    }.bounds(x + cardW - 34, listY + 4, 18, 14).build()
+                ).active = peerPage < maxPage
+            }
+            val peers = allPeers.drop(peerPage * 2).take(2)
             peers.forEachIndexed { idx, peer ->
                 val rowY = listY + 21 + idx * 20
                 if (peer.friendId.isNotBlank() && !FriendsStore.isFriend(peer.friendId)) {
@@ -213,7 +235,8 @@ class SwapCraftHubScreen(
         passNotice?.let { notice ->
             guiGraphics.text(font, notice, x + cardW - font.width(notice) - 20, listY + 7, BedrockTheme.ACCENT)
         }
-        val peers = HandoffCoordinator.peerEntries().take(2)
+        val allPeers = HandoffCoordinator.peerEntries()
+        val peers = allPeers.drop(peerPage * 2).take(2)
         if (peers.isEmpty()) {
             guiGraphics.text(font, I18n.get("swapcraft.hub.players.none"), x + 20, listY + 24, BedrockTheme.MUTED)
         } else {

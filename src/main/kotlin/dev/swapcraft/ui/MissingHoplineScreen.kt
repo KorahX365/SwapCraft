@@ -59,7 +59,7 @@ class MissingHoplineScreen(
 
         addRenderableWidget(
             Button.builder(Component.translatable("swapcraft.missing.btn.curseforge")) {
-                openUrl("https://www.curseforge.com/minecraft/mc-mods/hopline")
+                openUrl("https://github.com/KorahX365/hopline/releases")
             }.bounds(x + 172, btnY, 82, 20).build()
         )
 
@@ -107,15 +107,24 @@ class MissingHoplineScreen(
                     .followRedirects(HttpClient.Redirect.ALWAYS)
                     .build()
 
-                val req = HttpRequest.newBuilder(URI.create("https://api.github.com/repos/Gnevoo/hopline/releases/latest"))
-                    .header("User-Agent", "SwapCraft/1.0")
-                    .GET()
-                    .build()
+                val repos = listOf("KorahX365/hopline", "Gnevoo/hopline")
+                var respBody: String? = null
+                var lastStatus = 0
+                for (repo in repos) {
+                    val req = HttpRequest.newBuilder(URI.create("https://api.github.com/repos/$repo/releases/latest"))
+                        .header("User-Agent", "SwapCraft/1.1")
+                        .GET()
+                        .build()
+                    val resp = client.send(req, HttpResponse.BodyHandlers.ofString())
+                    lastStatus = resp.statusCode()
+                    if (lastStatus == 200) {
+                        respBody = resp.body()
+                        break
+                    }
+                }
+                if (respBody == null) error("GitHub HTTP $lastStatus")
 
-                val resp = client.send(req, HttpResponse.BodyHandlers.ofString())
-                if (resp.statusCode() != 200) error("GitHub HTTP ${resp.statusCode()}")
-
-                val json = JsonParser.parseString(resp.body()).asJsonObject
+                val json = JsonParser.parseString(respBody).asJsonObject
                 val assets = json.getAsJsonArray("assets")
                 val prefix = "hopline-fabric-$mcVer-"
                 var downloadUrl: String? = null

@@ -21,6 +21,7 @@ class SwapCraftFriendsScreen(
     private var codeBox: EditBox? = null
     private var statusNotice: String? = null
     private var onlineMap: Map<String, OnlineFriendStatus> = emptyMap()
+    private var friendPage: Int = 0
 
     override fun init() {
         val cardW = 380.coerceAtMost(width - 24)
@@ -53,7 +54,10 @@ class SwapCraftFriendsScreen(
             }.bounds(x + cardW - 92, y + 57, 80, 20).build()
         )
 
-        val friends = FriendsStore.listFriends().take(5)
+        val allFriends = FriendsStore.listFriends()
+        val maxPage = ((allFriends.size - 1).coerceAtLeast(0)) / 5
+        if (friendPage > maxPage) friendPage = maxPage
+        val friends = allFriends.drop(friendPage * 5).take(5)
         friends.forEachIndexed { idx, friend ->
             val rowY = y + 92 + idx * 25
             val online = onlineMap[friend.friendId]
@@ -91,6 +95,25 @@ class SwapCraftFriendsScreen(
                 refreshOnline()
             }.bounds(x + 12, y + cardH - 30, 86, 20).build()
         )
+
+        if (allFriends.size > 5) {
+            addRenderableWidget(
+                Button.builder(Component.literal("<")) {
+                    if (friendPage > 0) {
+                        friendPage--
+                        rebuildWidgets()
+                    }
+                }.bounds(x + 106, y + cardH - 30, 22, 20).build()
+            ).active = friendPage > 0
+            addRenderableWidget(
+                Button.builder(Component.literal(">")) {
+                    if (friendPage < maxPage) {
+                        friendPage++
+                        rebuildWidgets()
+                    }
+                }.bounds(x + 132, y + cardH - 30, 22, 20).build()
+            ).active = friendPage < maxPage
+        }
 
         addRenderableWidget(
             Button.builder(Component.translatable("swapcraft.hub.btn.close")) {
@@ -143,7 +166,8 @@ class SwapCraftFriendsScreen(
         val myCode = FriendsStore.myFriendId().take(18) + "..."
         guiGraphics.text(font, I18n.get("swapcraft.friends.your_code", myCode), x + 12, y + 36, BedrockTheme.MUTED)
 
-        val friends = FriendsStore.listFriends().take(5)
+        val allFriends = FriendsStore.listFriends()
+        val friends = allFriends.drop(friendPage * 5).take(5)
         if (friends.isEmpty()) {
             guiGraphics.text(font, I18n.get("swapcraft.friends.empty"), x + 14, y + 100, BedrockTheme.MUTED)
         } else {
