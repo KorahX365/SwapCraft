@@ -19,7 +19,7 @@ import kotlin.concurrent.thread
 
 class MissingHoplineScreen(
     private val parent: Screen?,
-) : Screen(Component.literal("SwapCraft — Falta Hopline")) {
+) : BedrockScreen(Component.literal("SwapCraft — Falta Hopline")) {
 
     @Volatile
     private var statusLine: String = I18n.get("swapcraft.missing.subtitle")

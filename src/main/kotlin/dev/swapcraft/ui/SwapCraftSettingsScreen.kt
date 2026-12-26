@@ -12,7 +12,7 @@ import net.minecraft.network.chat.Component
 
 class SwapCraftSettingsScreen(
     private val parent: Screen?,
-) : Screen(Component.literal("SwapCraft Settings")) {
+) : BedrockScreen(Component.literal("SwapCraft Settings")) {
 
     private var portBox: EditBox? = null
     private var worldCodeBox: EditBox? = null

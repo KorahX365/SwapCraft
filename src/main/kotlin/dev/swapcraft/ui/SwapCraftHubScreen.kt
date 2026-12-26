@@ -18,7 +18,7 @@ import kotlin.math.abs
 
 class SwapCraftHubScreen(
     private val parent: Screen?,
-) : Screen(Component.literal("SwapCraft Hub")) {
+) : BedrockScreen(Component.literal("SwapCraft Hub")) {
 
     private var autoSwapBtn: Button? = null
     private var askBusyBtn: Button? = null
@@ -33,7 +33,7 @@ class SwapCraftHubScreen(
     )
 
     override fun init() {
-        val cardW = 380.coerceAtMost(width - 24)
+        val cardW = 400.coerceAtMost(width - 24)
         val cardH = 294
         val x = (width - cardW) / 2
         val y = (height - cardH) / 2
@@ -68,12 +68,12 @@ class SwapCraftHubScreen(
                 val rowY = listY + 21 + idx * 20
                 if (peer.friendId.isNotBlank() && !FriendsStore.isFriend(peer.friendId)) {
                     addRenderableWidget(
-                        Button.builder(Component.translatable("swapcraft.hub.btn.add_friend")) { btn ->
+                        Button.builder(Component.literal("+")) {
                             if (FriendsStore.addFriend(peer.friendId, peer.name)) {
                                 passNotice = I18n.get("swapcraft.hub.friend_added", peer.name)
-                                btn.active = false
+                                rebuildWidgets()
                             }
-                        }.bounds(x + cardW - 196, rowY, 50, 16).build()
+                        }.bounds(x + cardW - 156, rowY, 22, 16).build()
                     )
                 }
                 addRenderableWidget(
@@ -83,7 +83,7 @@ class SwapCraftHubScreen(
                             btn.message = opLabel(next)
                             passNotice = I18n.get(if (next) "swapcraft.hub.op_given" else "swapcraft.hub.op_removed", peer.name)
                         }
-                    }.bounds(x + cardW - 142, rowY, 48, 16).build()
+                    }.bounds(x + cardW - 130, rowY, 44, 16).build()
                 )
                 addRenderableWidget(
                     Button.builder(Component.translatable("swapcraft.hub.btn.pass_host")) { btn ->
@@ -91,7 +91,7 @@ class SwapCraftHubScreen(
                             passNotice = I18n.get("swapcraft.hub.pass_sent", peer.name)
                             btn.active = false
                         }
-                    }.bounds(x + cardW - 90, rowY, 72, 16).build()
+                    }.bounds(x + cardW - 82, rowY, 68, 16).build()
                 )
             }
         } else if (mc.connection == null && HandoffCoordinator.latestBackupWorldId != null) {
@@ -160,7 +160,7 @@ class SwapCraftHubScreen(
     //?}
         guiGraphics.fill(0, 0, width, height, BedrockTheme.BACKDROP)
 
-        val cardW = 380.coerceAtMost(width - 24)
+        val cardW = 400.coerceAtMost(width - 24)
         val cardH = 294
         val x = (width - cardW) / 2
         val y = (height - cardH) / 2
@@ -231,9 +231,10 @@ class SwapCraftHubScreen(
         val listY = cardY + subH + 8
         val listH = 64
         BedrockTheme.drawCard(guiGraphics, x + 12, listY, cardW - 24, listH, accentTop = false)
-        guiGraphics.text(font, I18n.get("swapcraft.hub.players"), x + 20, listY + 7, BedrockTheme.TEXT)
+        val playersHeader = I18n.get("swapcraft.hub.players")
+        guiGraphics.text(font, playersHeader, x + 20, listY + 7, BedrockTheme.TEXT)
         passNotice?.let { notice ->
-            guiGraphics.text(font, notice, x + cardW - font.width(notice) - 20, listY + 7, BedrockTheme.ACCENT)
+            guiGraphics.text(font, notice, x + 28 + font.width(playersHeader), listY + 7, BedrockTheme.ACCENT)
         }
         val allPeers = HandoffCoordinator.peerEntries()
         val peers = allPeers.drop(peerPage * 2).take(2)

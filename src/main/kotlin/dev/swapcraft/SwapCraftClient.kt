@@ -17,6 +17,7 @@ import dev.swapcraft.ui.MissingHoplineScreen
 import io.netty.buffer.Unpooled
 import net.fabricmc.api.ClientModInitializer
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
 //? if >=26.1 {
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper
 //?} else {
@@ -126,6 +127,12 @@ object SwapCraftClient : ClientModInitializer {
 
         HoplineBridge.registerStatusSection()
 
+        ClientPlayConnectionEvents.JOIN.register { _, _, client ->
+            if (client.hasSingleplayerServer()) return@register
+            tickCounter = 0
+            sendLocalMetrics()
+        }
+
         ClientTickEvents.END_CLIENT_TICK.register { client ->
             while (openHubKey.consumeClick()) {
                 HoplineBridge.openHub(client)
@@ -155,23 +162,27 @@ object SwapCraftClient : ClientModInitializer {
             tickCounter++
             if (tickCounter >= 200) {
                 tickCounter = 0
-                val snap = ResourceMonitor.sample()
-                val metrics = MetricsPayload(
-                    score = snap.score,
-                    isBusy = snap.isBusy,
-                    cpuLoadPercent = snap.cpuLoadPercent,
-                    freeMemoryMb = snap.freeMemoryMb,
-                    friendId = FriendsStore.myFriendId(),
-                )
-                //? if >=1.20.5 {
-                ClientPlayNetworking.send(metrics)
-                //?} else {
-                /*val buf = FriendlyByteBuf(Unpooled.buffer())
-                metrics.write(buf)
-                ClientPlayNetworking.send(SwapCraftChannels.METRICS, buf)*/
-                //?}
+                sendLocalMetrics()
             }
         }
+    }
+
+    private fun sendLocalMetrics() {
+        val snap = ResourceMonitor.sample()
+        val metrics = MetricsPayload(
+            score = snap.score,
+            isBusy = snap.isBusy,
+            cpuLoadPercent = snap.cpuLoadPercent,
+            freeMemoryMb = snap.freeMemoryMb,
+            friendId = FriendsStore.myFriendId(),
+        )
+        //? if >=1.20.5 {
+        ClientPlayNetworking.send(metrics)
+        //?} else {
+        /*val buf = FriendlyByteBuf(Unpooled.buffer())
+        metrics.write(buf)
+        ClientPlayNetworking.send(SwapCraftChannels.METRICS, buf)*/
+        //?}
     }
 
     //? if <1.20.5 {

@@ -2,7 +2,28 @@ package dev.swapcraft.ui
 
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
+
+abstract class BedrockScreen(title: Component) : Screen(title) {
+    //? if >=26.4 {
+    override fun extractBackground(guiGraphics: GuiGraphicsExtractor) {
+        guiGraphics.fill(0, 0, width, height, BedrockTheme.BACKDROP)
+    }
+    //?} else if >=26.1 {
+    /*override fun extractBackground(guiGraphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+        guiGraphics.fill(0, 0, width, height, BedrockTheme.BACKDROP)
+    }*/
+    //?} else if >=1.20.5 {
+    /*override fun renderBackground(guiGraphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+        guiGraphics.fill(0, 0, width, height, BedrockTheme.BACKDROP)
+    }*/
+    //?} else {
+    /*override fun renderBackground(guiGraphics: GuiGraphicsExtractor) {
+        guiGraphics.fill(0, 0, width, height, BedrockTheme.BACKDROP)
+    }*/
+    //?}
+}
 
 object BedrockTheme {
     const val BACKDROP = 0xB80B0F17.toInt()

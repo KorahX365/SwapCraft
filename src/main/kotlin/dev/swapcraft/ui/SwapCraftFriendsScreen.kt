@@ -16,7 +16,7 @@ import net.minecraft.network.chat.Component
 
 class SwapCraftFriendsScreen(
     private val parent: Screen?,
-) : Screen(Component.literal("SwapCraft Friends")) {
+) : BedrockScreen(Component.literal("SwapCraft Friends")) {
 
     private var codeBox: EditBox? = null
     private var statusNotice: String? = null
@@ -43,8 +43,8 @@ class SwapCraftFriendsScreen(
 
         addRenderableWidget(
             Button.builder(Component.translatable("swapcraft.friends.add")) {
-                val raw = codeBox?.value?.trim().orEmpty()
-                if (FriendsStore.addFriend(raw, raw.take(8))) {
+                val raw = codeBox?.value?.trim()?.uppercase().orEmpty()
+                if (FriendsStore.addFriend(raw, raw)) {
                     codeBox?.value = ""
                     statusNotice = I18n.get("swapcraft.friends.added")
                     refreshOnline()
@@ -163,7 +163,7 @@ class SwapCraftFriendsScreen(
             guiGraphics.text(font, it, x + cardW - font.width(it) - 14, y + 12, BedrockTheme.CYAN)
         }
 
-        val myCode = FriendsStore.myFriendId().take(18) + "..."
+        val myCode = FriendsStore.myFriendId()
         guiGraphics.text(font, I18n.get("swapcraft.friends.your_code", myCode), x + 12, y + 36, BedrockTheme.MUTED)
 
         val allFriends = FriendsStore.listFriends()

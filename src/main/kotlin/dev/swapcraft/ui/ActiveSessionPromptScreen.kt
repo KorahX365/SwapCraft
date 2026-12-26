@@ -13,7 +13,7 @@ import net.minecraft.network.chat.Component
 class ActiveSessionPromptScreen(
     private val parent: Screen?,
     private val session: ActiveWorldSession,
-) : Screen(Component.literal("Active World Session")) {
+) : BedrockScreen(Component.literal("Active World Session")) {
 
     private val compatible = PresenceClient.isVersionCompatible(session.mcVersion) && session.joinTarget.isNotBlank()
 

@@ -1,6 +1,7 @@
 package dev.swapcraft.handoff
 
 import dev.hopline.compat.show
+import dev.swapcraft.ui.BedrockScreen
 import dev.swapcraft.ui.BedrockTheme
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.components.Button
@@ -17,7 +18,7 @@ class TakeoverConfirmScreen(
     private val freeRamMb: Long,
     private val isManual: Boolean = false,
     private val onDecision: (accepted: Boolean) -> Unit,
-) : Screen(Component.literal("SwapCraft — Confirmar Relevo")) {
+) : BedrockScreen(Component.literal("SwapCraft — Confirmar Relevo")) {
 
     override fun init() {
         val cardW = 320.coerceAtMost(width - 24)

@@ -23,7 +23,15 @@ object FriendsStore {
     @Volatile
     private var cache: MutableList<FriendRecord> = load()
 
-    fun myFriendId(): String = SwapCraftConfig.settings.installId
+    fun myFriendId(): String {
+        val hex = SwapCraftConfig.settings.installId
+            .replace("-", "")
+            .uppercase()
+            .filter { it in '0'..'9' || it in 'A'..'F' }
+            .padEnd(8, '0')
+            .take(8)
+        return "KX-${hex.substring(0, 4)}-${hex.substring(4, 8)}"
+    }
 
     private fun load(): MutableList<FriendRecord> {
         return runCatching {
@@ -51,10 +59,10 @@ object FriendsStore {
 
     @Synchronized
     fun addFriend(friendId: String, name: String): Boolean {
-        val cleanId = friendId.trim()
+        val cleanId = friendId.trim().uppercase()
         if (cleanId.length < 4 || cleanId == myFriendId()) return false
-        val cleanName = name.trim().ifEmpty { cleanId.take(8) }
-        val idx = cache.indexOfFirst { it.friendId == cleanId }
+        val cleanName = name.trim().ifEmpty { cleanId }
+        val idx = cache.indexOfFirst { it.friendId.equals(cleanId, ignoreCase = true) }
         if (idx >= 0) {
             cache[idx] = cache[idx].copy(name = cleanName)
         } else {

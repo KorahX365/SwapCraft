@@ -366,6 +366,21 @@ object HandoffCoordinator {
     @Volatile
     var pendingPublishAfterLoad: Boolean = false
 
+    @Volatile
+    private var handoffTargetUuid: UUID? = null
+
+    fun cancelHandoff() {
+        handoffInProgress.set(false)
+        handoffTargetUuid = null
+        val mc = Minecraft.getInstance()
+        mc.execute {
+            activeProgressScreen = null
+            if (mc.currentScreen is HandoffProgressScreen) {
+                mc.show(null)
+            }
+        }
+    }
+
     private fun recordScoreSample(name: String, score: Double) {
         synchronized(scoreHistory) {
             val q = scoreHistory.getOrPut(name) { ArrayDeque(MAX_SCORE_HISTORY) }
@@ -431,8 +446,10 @@ object HandoffCoordinator {
     fun requestManualHandoff(targetUuid: UUID): Boolean {
         val server = Minecraft.getInstance().singleplayerServer ?: return false
         if (!handoffInProgress.compareAndSet(false, true)) return false
+        handoffTargetUuid = targetUuid
         val player = server.playerList.getPlayer(targetUuid)
         if (player == null) {
+            handoffTargetUuid = null
             handoffInProgress.set(false)
             return false
         }
@@ -487,6 +504,7 @@ object HandoffCoordinator {
         recordScoreSample(server.singleplayerProfile?.name ?: "Host", hostSnap.score)
         if (ResourceMonitor.isSubstantiallyBetter(snap.score, hostSnap.score)) {
             if (handoffInProgress.compareAndSet(false, true)) {
+                handoffTargetUuid = player.uuid
                 val hostName = server.singleplayerProfile?.name ?: "Host"
                 sendOffer(
                     player,
@@ -767,13 +785,21 @@ object HandoffCoordinator {
                     // Allow Netty time to flush PHASE_WORLD_READY before closing the old connection.
                     Thread.sleep(500L)
 
+                    val leaveFuture = CompletableFuture<Unit>()
                     mc.execute {
                         val prog = activeProgressScreen ?: HandoffProgressScreen()
                         mc.leaveWorld(prog)
-                        mc.openLocalWorld(payload.worldId, prog) {}
+                        leaveFuture.complete(Unit)
+                    }
+                    leaveFuture.get()
+                    Thread.sleep(150L)
+                    mc.execute {
+                        val prog = activeProgressScreen ?: HandoffProgressScreen()
+                        mc.openLocalWorld(cleanWorldId, prog) {}
                     }
                 } catch (t: Throwable) {
                     SwapCraftMod.LOG.error("Failed to unpack incoming world", t)
+                    cancelHandoff()
                 }
             }
         }
@@ -808,7 +834,8 @@ object HandoffCoordinator {
         //?}
         server.execute {
             publishLan(integrated, integrated.defaultGameType, allowCheats, port)
-            HoplineClient.adoptPrewarmedHost(integrated, port)
+            runCatching { HoplineClient.adoptPrewarmedHost(integrated, port) }
+                .onFailure { SwapCraftMod.LOG.warn("adoptPrewarmedHost failed: {}", it.message) }
         }
         activeProgressScreen = null
     }
@@ -896,5 +923,9 @@ object HandoffCoordinator {
         peerFriendIds.remove(uuid)
         declinedByPlayer.remove(uuid)
         evaluatedJoinPeers.remove(uuid)
+        if (handoffInProgress.get() && handoffTargetUuid == uuid) {
+            SwapCraftMod.LOG.warn("Target player {} disconnected during handoff; cancelling.", uuid)
+            cancelHandoff()
+        }
     }
 }
